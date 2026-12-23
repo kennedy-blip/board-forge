@@ -9,7 +9,7 @@ test('user can make a legal move and save a local study',async({page})=>{
  await board.click({position:{x:cell*4.5,y:cell*4.5}});
  await expect(page.getByText('Black to move.')).toBeVisible();
  await page.getByRole('button',{name:'Save game'}).click();
- await expect(page.getByText('1 games')).toBeVisible();
+ await expect(page.getByText(/Local library · 1 games?/)).toBeVisible();
 });
 test('PGN import reports success and opens a reviewable game',async({page})=>{
  await page.goto('/');
