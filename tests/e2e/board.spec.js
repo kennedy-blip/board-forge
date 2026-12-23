@@ -16,7 +16,7 @@ test('PGN import reports success and opens a reviewable game',async({page})=>{
  await page.getByPlaceholder('Paste one or more PGN games here').fill('[Event "Browser Test"]\n[White "White"]\n[Black "Black"]\n[Result "*"]\n\n1. e4 e5 2. Nf3 Nc6 *');
  await page.getByRole('button',{name:'Lint and import valid games'}).click();
  await expect(page.getByText('1 valid game(s) imported. 0 lint finding(s) require review.')).toBeVisible();
- await page.getByRole('button',{name:'Review'}).click();
+ await page.getByRole('button',{name:'Review',exact:true}).click();
  await expect(page.getByText(/Game review/)).toBeVisible();
  await expect(page.getByText('Ply 4 / 4')).toBeVisible();
 });
