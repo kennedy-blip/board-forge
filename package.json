@@ -1,0 +1,29 @@
+{
+  "name": "board-forge",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22 <23" },
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build && node scripts/reject-typescript.mjs && node scripts/audit-sources.mjs && node scripts/check-bundle.mjs",
+    "test": "vitest run",
+    "check:ts": "node scripts/reject-typescript.mjs",
+    "parity": "node scripts/parity-check.mjs",
+    "golden": "node scripts/generate-golden.mjs",
+    "e2e": "playwright test"
+  },
+  "dependencies": {
+    "@capacitor/android": "6.2.1",
+    "@capacitor/core": "6.2.1",
+    "fflate": "0.8.2",
+    "vue": "3.5.13"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "6.2.1",
+    "@vitejs/plugin-vue": "5.2.1",
+    "@playwright/test": "1.49.1",
+    "vite": "6.0.7",
+    "vitest": "2.1.8"
+  }
+}
