@@ -11,7 +11,7 @@ export function insufficientMaterial(position){
  const p=typeof position==='string'?parseFen(position):position,pieces=p.board.map((piece,square)=>({piece,square})).filter(x=>x.piece&&x.piece.toLowerCase()!=='k');
  if(pieces.length===0)return true;
  if(pieces.length===1&&['b','n'].includes(pieces[0].piece.toLowerCase()))return true;
- if(pieces.length===2&&pieces.every(x=>x.piece.toLowerCase()==='b')&&pieces[0].piece===pieces[1].piece){const c=s=>(s%8+Math.floor(s/8))%2;return c(pieces[0].square)===c(pieces[1].square);}
+ if(pieces.length===2&&pieces.every(x=>x.piece.toLowerCase()==='b')&&(pieces[0].piece===pieces[1].piece.toUpperCase()||pieces[0].piece===pieces[1].piece.toLowerCase())){const c=s=>(s%8+Math.floor(s/8))%2;return c(pieces[0].square)===c(pieces[1].square);}
  return false;
 }
 export function terminationStatus(position,history=[]){
