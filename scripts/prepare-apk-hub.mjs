@@ -17,8 +17,11 @@ await addFile('THIRD_PARTY_NOTICES.md');
 await walk('docs');
 const checksums={};for(const [name,bytes] of Object.entries(entries))checksums[name]=createHash('sha256').update(bytes).digest('hex');
 const manifest={schemaVersion:1,appVersion:'1.0.0',generatedAtUtc:new Date().toISOString(),entries:checksums};
-entries['hub-manifest.json']=strToU8(JSON.stringify(manifest,null,2)+'\n');
+const manifestText=JSON.stringify(manifest,null,2)+'\n';
+entries['hub-manifest.json']=strToU8(manifestText);
 const zipped=zipSync(entries,{level:6});
 await mkdir('artifacts',{recursive:true});
 await writeFile('artifacts/board-forge-bootstrap-package.zip',zipped);
+await writeFile('artifacts/hub-manifest.json',manifestText);
+try{await writeFile('dist/board-forge-bootstrap-package.zip',zipped);await writeFile('dist/hub-manifest.json',manifestText);}catch{}
 console.log('Bootstrap ZIP created. It is not an installable APK.');
