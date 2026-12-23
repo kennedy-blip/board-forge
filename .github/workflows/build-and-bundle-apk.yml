@@ -27,7 +27,7 @@ jobs:
             git config user.name "github-actions[bot]"
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
             git commit -m "build: commit npm dependency lockfile"
-            git push
+              if [ "$GITHUB_EVENT_NAME" = "push" ]; then git push; fi
           fi
       - run: npm ci
       - run: npm run check:ts
