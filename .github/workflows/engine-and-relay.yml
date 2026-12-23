@@ -9,12 +9,14 @@ permissions:
   contents: read
 jobs:
   rust:
+    if: \${{ hashFiles('engine-rust/Cargo.toml') != '' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
       - run: cargo test --locked --manifest-path engine-rust/Cargo.toml
   relay:
+    if: \${{ hashFiles('relay-go/go.mod') != '' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
