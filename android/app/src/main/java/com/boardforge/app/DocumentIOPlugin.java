@@ -49,7 +49,7 @@ public class DocumentIOPlugin extends Plugin {
         intent.addCategory(Intent.CATEGORY_OPENABLE);
         intent.setType("*/*");
         intent.putExtra(Intent.EXTRA_MIME_TYPES, new String[] {
-            "text/plain", "application/x-chess-pgn", "application/json", "application/zip"
+            "text/plain", "application/x-chess-pgn", "application/json", "application/zip", "application/octet-stream"
         });
         startActivityForResult(call, intent, "handlePickImport");
     }
