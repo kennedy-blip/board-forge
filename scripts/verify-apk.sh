@@ -2,6 +2,7 @@
 set -euo pipefail
 APK="${1:?APK path required}"
 REPORT="${2:?verification report path required}"
+VARIANT="${3:-debug}"
 if [[ ! -f "$APK" ]]; then echo "APK not found: $APK" >&2; exit 1; fi
 APKSIGNER="$(command -v apksigner || find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
 AAPT2="$(command -v aapt2 || find "$ANDROID_HOME/build-tools" -type f -name aapt2 | sort -V | tail -n 1)"
@@ -17,9 +18,9 @@ CERT_SHA256="$(printf '%s\n' "$SIGNER_OUTPUT" | sed -n 's/.*certificate SHA-256 
 if [[ -z "$CERT_SHA256" ]]; then echo "APK signer certificate digest unavailable" >&2; exit 1; fi
 SIZE="$(stat -c '%s' "$APK")"
 mkdir -p "$(dirname "$REPORT")"
-node - "$REPORT" "$SHA256" "$CERT_SHA256" "$SIZE" <<'NODE'
+node - "$REPORT" "$SHA256" "$CERT_SHA256" "$SIZE" "$VARIANT" <<'NODE'
 const fs=require('node:fs');
-const [report,sha256,certificateSha256,size]=process.argv.slice(2);
+const [report,sha256,certificateSha256,size,buildVariant]=process.argv.slice(2);
 fs.writeFileSync(report,JSON.stringify({
   verified:true,
   applicationId:'com.boardforge.app',
@@ -29,7 +30,7 @@ fs.writeFileSync(report,JSON.stringify({
   apksignerExitCode:0,
   aapt2Verified:true,
   verifiedAtUtc:new Date().toISOString(),
-  buildVariant:'debug'
+  buildVariant
 },null,2)+'\n');
 NODE
 echo "Verified APK: $SHA256"
