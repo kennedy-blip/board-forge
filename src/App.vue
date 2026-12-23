@@ -11,7 +11,7 @@ const message=ref('White to move — select a piece to see its legal destination
 const db=ref(null),libraryGames=ref([]),pgnDraft=ref(''),lintErrors=ref([]),reviewGame=ref(null),reviewPlies=ref([]),currentPly=ref(0),pendingMove=ref(null),fenDraft=ref(START_FEN),positionName=ref(''),savedPositions=ref([]),perftResults=ref([]),perftBusy=ref(false),perftDuration=ref(0),replayInterval=ref(1000),replayPlaying=ref(false),flipped=ref(false),showLegalDots=ref(true),cursorSquare=ref(0);
 let replayTimer=null;
 const targets=computed(()=>!showLegalDots.value||selected.value===null?[]:legalMoves(position.value).filter(m=>m.from===selected.value).map(m=>m.to));
-const boardSquares=computed(()=>Array.from({length:64},(_,i)=>flipped.value?i:63-i));
+const boardSquares=computed(()=>Array.from({length:64},(_,i)=>flipped.value?Math.floor(i/8)*8+(7-i%8):(7-Math.floor(i/8))*8+i%8));
 const material=computed(()=>materialCount(position.value.board));
 const symbols={K:'♔',Q:'♕',R:'♖',B:'♗',N:'♘',P:'♙',k:'♚',q:'♛',r:'♜',b:'♝',n:'♞',p:'♟'};
 async function loadLibrary(){if(!db.value)return;libraryGames.value=(await readAll(db.value,'library')).filter(x=>x.kind==='game').sort((a,b)=>b.updatedMs-a.updatedMs);savedPositions.value=(await readAll(db.value,'positions')).filter(x=>x.kind==='position').sort((a,b)=>b.updatedMs-a.updatedMs);}
