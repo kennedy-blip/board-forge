@@ -8,7 +8,7 @@
   },
   "scripts": {
     "dev": "vite",
-    "build": "vite build && node scripts/reject-typescript.mjs && node scripts/audit-sources.mjs && node scripts/check-bundle.mjs",
+    "build": "vite build && node scripts/reject-typescript.mjs && node scripts/audit-sources.mjs && node scripts/prepare-apk-hub.mjs && node scripts/check-bundle.mjs",
     "test": "vitest run",
     "check:ts": "node scripts/reject-typescript.mjs",
     "parity": "node scripts/parity-check.mjs",
