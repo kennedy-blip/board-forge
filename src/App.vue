@@ -128,7 +128,7 @@ onUnmounted(()=>{stopReplay();window.removeEventListener('keydown',handleKeyboar
      <button @click="copyFen">Copy FEN</button><button @click="flipped=!flipped">Flip board</button><button @click="showLegalDots=!showLegalDots">{{showLegalDots?'Hide':'Show'}} legal dots</button>
     </div>
     <div v-if="reviewGame" class="panel-block">
-     <h3>Game review · {{reviewGame.title}}</h3>
+     <h3>Game review · {{reviewGame.title}}</h3><div class="game-meta"><span v-for="tag in reviewGame.tags" :key="tag.name"><b>{{tag.name}}:</b> {{tag.value}}</span></div>
      <div class="actions"><button @click="jumpToPly(0)">First</button><button @click="jumpToPly(currentPly-1)">Previous</button><button @click="jumpToPly(currentPly+1)">Next</button><button @click="jumpToPly(reviewPlies.length)">Last</button></div>
      <p>Ply {{currentPly}} / {{reviewPlies.length}}</p>
      <div class="actions"><button @click="toggleReplay">{{replayPlaying?'Pause replay':'Replay loop'}}</button><input type="range" min="250" max="4000" step="250" :value="replayInterval" @input="setReplayInterval($event.target.value)"/><small>{{replayInterval}} ms / ply</small></div>
