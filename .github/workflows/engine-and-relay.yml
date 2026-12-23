@@ -41,7 +41,7 @@ jobs:
               git config user.name "github-actions[bot]"
               git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
               git commit -m "build: commit Go relay dependency checksums"
-              git push
+              if [ "$GITHUB_EVENT_NAME" = "push" ]; then git push; fi
             fi
           fi
       - name: Run relay contract tests when the relay phase exists
