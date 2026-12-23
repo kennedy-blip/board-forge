@@ -49,7 +49,7 @@ function clickSquare(i){
   if(candidates.length===1){applyBoardMove(candidates[0]);return;}
  }
  if(piece&&(piece===piece.toUpperCase()?'w':'b')===position.value.side){selected.value=i;message.value=piece+' selected — choose a highlighted legal destination.';}
- else{selected.value=null;message.value='That is not a legal move.';}
+ else{if(lineDrill.value&&!lineDrill.value.complete&&selected.value!==null&&!(piece&&(piece===piece.toUpperCase()?'w':'b')===position.value.side))lineDrill.value.attempts++;selected.value=null;message.value='That is not a legal move.';}
 }
 function choosePromotion(piece){if(!pendingMove.value)return;const move=legalMoves(position.value).find(m=>m.from===pendingMove.value.from&&m.to===pendingMove.value.to&&m.promotion===piece);if(move)applyBoardMove(move);}
 function loadFen(){try{position.value=parseFen(fenDraft.value.trim());history.value=[];moveRecords.value=[];reviewGame.value=null;selected.value=null;message.value='FEN loaded. Structural validity does not prove reachability.';}catch(e){message.value=(e.code||'FEN_INVALID')+': '+e.message;}}
