@@ -137,3 +137,11 @@ export async function applyRemoteRecord(db,resource,remote){
  }
  await done;return decision;
 }
+
+export async function getSetting(db,key){
+ const tx=db.transaction('vaultState','readonly'),done=transactionDone(tx),record=await requestResult(tx.objectStore('vaultState').get(key));await done;return record?.value;
+}
+export async function putSetting(db,key,value){
+ const tx=db.transaction('vaultState','readwrite'),done=transactionDone(tx),store=tx.objectStore('vaultState'),req=store.get(key);
+ const current=await requestResult(req);store.put({key,kind:'setting',value,rev:(current?.rev||0)+1,updatedMs:now()});await done;
+}
