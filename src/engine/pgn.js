@@ -1,6 +1,6 @@
 import { START_FEN,parseFen,serializeFen } from './fen.js';
 import { legalMoves,applyMove } from './movegen.js';
-import { parseSan } from './san.js';
+import { parseSan,generateSan } from './san.js';
 const RESULTS=['1-0','0-1','1/2-1/2','*'];
 const TAG_RE=/^\s*\[([A-Za-z][A-Za-z0-9_]*)\s+"((?:\\.|[^"])*)"\]\s*$/;
 const unescapeTag=value=>value.replace(/\\(["\\])/g,'$1');
@@ -58,8 +58,9 @@ export function parsePgn(source,{strict=false}={}){
     if(plies.length>=2000){localErrors.push(lint('PGN_MOVE_TOKEN_UNKNOWN',index,token.offset,token.value,{error:'PGN_PLY_LIMIT'}));break;}
     const fenBefore=currentFen;
     try{
-     const p=parseFen(currentFen),move=parseSan(p,token.value),next=applyMove(p,move),fenAfter=serializeFen(next),plyIndex=plies.length+1;
-     const ply={kind:'ply',plyIndex,san:token.value,uci:uciOf(move),fenAfter,halfmove:next.halfmove,fullmove:next.fullmove,comment:'',nag:null,variationOf,parentPlyIndex};
+     const p=parseFen(currentFen),annotation=token.value.match(/([!?]+)$/)?.[1]||'',sanToken=annotation?token.value.slice(0,-annotation.length):token.value,move=parseSan(p,sanToken),next=applyMove(p,move),fenAfter=serializeFen(next),plyIndex=plies.length+1;
+     const nagMap={'!':1,'?':2,'!!':3,'??':4,'!?':5,'?!':6};
+     const ply={kind:'ply',plyIndex,san:generateSan(p,move),uci:uciOf(move),fenAfter,halfmove:next.halfmove,fullmove:next.fullmove,comment:'',nag:annotation?(nagMap[annotation]??null):null,variationOf,parentPlyIndex};
      plies.push(ply);currentFen=fenAfter;parentPlyIndex=plyIndex;lastMove={fenBefore,plyIndex};
     }catch(e){localErrors.push(lint(e.code==='SAN_SYNTAX'?'PGN_SAN_SYNTAX':'PGN_MOVE_INVALID',index,token.offset,token.value,{ply:plies.length+1}));}
    }
