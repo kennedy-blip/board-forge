@@ -3,6 +3,7 @@ import { computed,ref,onMounted,onUnmounted,nextTick } from 'vue';
 import { START_FEN,parseFen,serializeFen } from './engine/fen.js';
 import BoardCanvas from './components/BoardCanvas.vue';
 import ApkHub from './components/ApkHub.vue';
+import UnderlayCanvas from './components/UnderlayCanvas.vue';
 import { legalMoves,applyMove } from './engine/movegen.js';
 import { generateSan } from './engine/san.js';
 import { parsePgn,serializePgn } from './engine/pgn.js';
@@ -12,7 +13,7 @@ import { syncOnce,getOrCreateVaultSalt } from './sync/client.js';
 import { validateRelayOrigin } from './sync/url-policy.js';
 const position=ref(parseFen(START_FEN)),selected=ref(null),history=ref([]),moveRecords=ref([]);
 const message=ref('White to move — select a piece to see its legal destinations.');
-const db=ref(null),libraryGames=ref([]),pgnDraft=ref(''),lintErrors=ref([]),reviewGame=ref(null),reviewPlies=ref([]),currentPly=ref(0),pendingMove=ref(null),fenDraft=ref(START_FEN),positionName=ref(''),savedPositions=ref([]),perftResults=ref([]),perftBusy=ref(false),perftDuration=ref(0),replayInterval=ref(1000),replayPlaying=ref(false),flipped=ref(false),showLegalDots=ref(true),cursorSquare=ref(0),annotationDraft=ref(''),annotationNag=ref(''),showApkHub=ref(location.hash==='#/get-app'),syncEnabled=ref(false),relayOrigin=ref(''),workspaceId=ref(''),relayToken=ref(''),syncPassphrase=ref(''),syncStatus=ref('Sync is off.');
+const db=ref(null),libraryGames=ref([]),pgnDraft=ref(''),lintErrors=ref([]),reviewGame=ref(null),reviewPlies=ref([]),currentPly=ref(0),pendingMove=ref(null),fenDraft=ref(START_FEN),positionName=ref(''),savedPositions=ref([]),perftResults=ref([]),perftBusy=ref(false),perftDuration=ref(0),replayInterval=ref(1000),replayPlaying=ref(false),flipped=ref(false),showLegalDots=ref(true),cursorSquare=ref(0),annotationDraft=ref(''),annotationNag=ref(''),hardwareState=ref('SIMULATOR ACTIVE'),showApkHub=ref(location.hash==='#/get-app'),syncEnabled=ref(false),relayOrigin=ref(''),workspaceId=ref(''),relayToken=ref(''),syncPassphrase=ref(''),syncStatus=ref('Sync is off.');
 let replayTimer=null;
 const targets=computed(()=>!showLegalDots.value||selected.value===null?[]:legalMoves(position.value).filter(m=>m.from===selected.value).map(m=>m.to));
 const boardSquares=computed(()=>Array.from({length:64},(_,i)=>flipped.value?Math.floor(i/8)*8+(7-i%8):(7-Math.floor(i/8))*8+i%8));
@@ -82,7 +83,8 @@ onUnmounted(()=>{stopReplay();window.removeEventListener('keydown',handleKeyboar
 </script>
 <template>
  <div class="shell">
-  <header class="topbar"><div class="brand">BOARD<span>·</span>FORGE</div><div class="status">OFFLINE CHESS STUDY STUDIO · v1.0.0 · <a href="#/get-app">Get App</a></div></header>
+  <UnderlayCanvas @state="hardwareState=$event" />
+  <header class="topbar"><div class="brand">BOARD<span>·</span>FORGE</div><div class="status">OFFLINE CHESS STUDY STUDIO · v1.0.0 · {{hardwareState}} · <a href="#/get-app">Get App</a></div></header>
   <ApkHub v-if="showApkHub" />
   <main v-else class="work">
    <section class="board-wrap" aria-label="Chess board">
