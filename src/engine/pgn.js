@@ -75,3 +75,45 @@ export function parsePgn(source,{strict=false}={}){
  if(strict&&errors.length)return {games:[],errors};
  return {games,errors};
 }
+
+const ROSTER=['Event','Site','Date','Round','White','Black','Result'];
+function escapeTag(value){return String(value).replace(/\\/g,'\\\\').replace(/"/g,'\\"');}
+function appendPlyTokens(ply,fenBefore){
+ const p=parseFen(fenBefore),side=p.side,number=p.fullmove,parts=[];
+ if(side==='w'||!parts.length)parts.push(side==='w'?number+'.':number+'...');
+ parts.push(ply.san);
+ if(ply.nag!==null&&ply.nag!==undefined)parts.push('$'+ply.nag);
+ if(ply.comment){if(/[{}]/.test(ply.comment))throw Object.assign(new Error('PGN comments cannot contain brace delimiters.'),{code:'PGN_COMMENT_UNSUPPORTED'});parts.push('{'+ply.comment+'}');}
+ return {parts,side,number};
+}
+export function serializePgn(game){
+ const tags=[...(game.tags||[])],result=game.result||tags.find(t=>t.name==='Result')?.value||'*';
+ const tagMap=new Map(tags.map(t=>[t.name,t.value]));tagMap.set('Result',result);
+ const ordered=[];
+ for(const name of ROSTER)if(tagMap.has(name)){ordered.push({name,value:tagMap.get(name)});tagMap.delete(name);}
+ for(const name of [...tagMap.keys()].sort())ordered.push({name,value:tagMap.get(name)});
+ const header=ordered.map(t=>'['+t.name+' "'+escapeTag(t.value)+'"]').join('\n');
+ const plies=game.plies||[],main=plies.filter(p=>!p.variationOf).sort((a,b)=>a.plyIndex-b.plyIndex);
+ const byAnchor=anchor=>plies.filter(p=>p.variationOf===anchor);
+ function renderBranch(first,beforeFen,anchor){
+  const output=[];let current=first,fen=beforeFen,guard=0;
+  while(current&&guard++<400){
+   const info=appendPlyTokens(current,fen);output.push(...info.parts);
+   const after=plies.find(p=>p.plyIndex===current.plyIndex)?.fenAfter;
+   const nested=byAnchor(current.plyIndex).filter(p=>p.parentPlyIndex===current.plyIndex-1);
+   for(const alternative of nested)output.push('('+renderBranch(alternative,fen,current.plyIndex)+')');
+   fen=current.fenAfter||after;
+   current=plies.find(p=>p.variationOf===anchor&&p.parentPlyIndex===current.plyIndex)||null;
+  }
+  return output.join(' ');
+ }
+ const moves=[];let fen=game.startFen||START_FEN;
+ for(const ply of main){
+  const info=appendPlyTokens(ply,fen);moves.push(...info.parts);
+  const alternatives=byAnchor(ply.plyIndex).filter(p=>p.parentPlyIndex===ply.plyIndex-1);
+  for(const alternative of alternatives)moves.push('('+renderBranch(alternative,fen,ply.plyIndex)+')');
+  fen=ply.fenAfter||fen;
+ }
+ moves.push(result);
+ return header+'\n\n'+moves.join(' ').trim();
+}
