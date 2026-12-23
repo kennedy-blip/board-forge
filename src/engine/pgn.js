@@ -69,7 +69,7 @@ export function parsePgn(source,{strict=false}={}){
   if(!RESULTS.includes(result))localErrors.push(lint('PGN_RESULT_INVALID',index,chunk.length,result));
   const tagResult=getTag('Result');if(tagResult&&tagResult!==result)localErrors.push(lint('PGN_RESULT_INVALID',index,chunk.length,tagResult));
   const gameTags=tags.filter(t=>t.name!=='Result');gameTags.push({name:'Result',value:result});
-  games.push({tags:gameTags,result,startFen:currentFen===START_FEN?null:(getTag('FEN')||START_FEN),plies,errors:localErrors});
+  games.push({tags:gameTags,result,startFen:getTag('SetUp')==='1'?(getTag('FEN')||null):null,plies,errors:localErrors});
   errors.push(...localErrors);
  });
  if(strict&&errors.length)return {games:[],errors};
