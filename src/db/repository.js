@@ -11,9 +11,20 @@ function validateTags(tags=[]){
  for(const tag of tags){if(typeof tag.name!=='string'||tag.name.length<1||tag.name.length>LIMITS.tagName||typeof tag.value!=='string'||tag.value.length>LIMITS.tagValue)throw new RangeError('PGN tag exceeds its documented limit.');}
 }
 function titleFrom(tags,title){if(title&&title.length>0)return title.slice(0,LIMITS.title);const get=n=>tags.find(t=>t.name===n)?.value;return [get('White'),get('Black'),get('Event')].filter(Boolean).join(' — ').slice(0,LIMITS.title)||'Untitled game';}
+const revisionStates=new WeakMap();
+function writeRevisionNow(tx,state,resource,entityId,action,payload){
+ const seq=++state.next;tx.objectStore('revisions').put({id:uuid(),kind:'op',resource,entityId,action,seq,payload,createdAtMs:now(),rev:1,updatedMs:now()});
+ tx.objectStore('vaultState').put({key:'revision-seq',kind:'setting',value:seq,rev:1,updatedMs:now()});
+}
 function writeRevision(tx,resource,entityId,action,payload){
- const vault=tx.objectStore('vaultState'),revisions=tx.objectStore('revisions'),req=vault.get('revision-seq');
- req.onsuccess=()=>{const seq=(req.result?.value||0)+1;vault.put({key:'revision-seq',kind:'setting',value:seq,rev:1,updatedMs:now()});revisions.put({id:uuid(),kind:'op',resource,entityId,action,seq,payload,createdAtMs:now(),rev:1,updatedMs:now()});};
+ let state=revisionStates.get(tx);
+ if(!state){
+  state={loaded:false,next:0,pending:[]};revisionStates.set(tx,state);
+  const req=tx.objectStore('vaultState').get('revision-seq');
+  req.onsuccess=()=>{state.next=req.result?.value||0;state.loaded=true;for(const item of state.pending)writeRevisionNow(tx,state,...item);state.pending=[];};
+ }
+ const item=[resource,entityId,action,payload];
+ if(state.loaded)writeRevisionNow(tx,state,...item);else state.pending.push(item);
 }
 function queueRecord(tx,resource,record){
  const operationId=uuid();tx.objectStore('vaultState').put({key:'queue:'+operationId,kind:'queue',operationId,resource,attempts:0,nextAttemptAtMs:now(),lastErrorCode:null,record,rev:1,updatedMs:now()});
