@@ -84,3 +84,28 @@ export async function saveLine(db,{name,startFen,plies,note=''},{syncEnabled=fal
  const tx=db.transaction(['positions','revisions','vaultState'],'readwrite'),done=transactionDone(tx);tx.objectStore('positions').add(record);writeRevision(tx,'positions',record.id,'upsert',record);if(syncEnabled)queueRecord(tx,'positions',record);await done;return record;
 }
 export { LIMITS };
+
+export async function listGames(db){
+ const tx=db.transaction('library','readonly'),done=transactionDone(tx);
+ const games=await requestResult(tx.objectStore('library').index('byKind').getAll('game'));
+ await done;return games.sort((a,b)=>b.updatedMs-a.updatedMs);
+}
+export async function getGameWithPlies(db,gameId){
+ const tx=db.transaction(['library','moves'],'readonly'),done=transactionDone(tx);
+ const gameReq=tx.objectStore('library').get(gameId),pliesReq=tx.objectStore('moves').index('byGame').getAll(gameId);
+ const [game,plies]=await Promise.all([requestResult(gameReq),requestResult(pliesReq)]);await done;
+ if(!game||game.kind!=='game')return null;
+ return {game,plies:plies.sort((a,b)=>a.plyIndex-b.plyIndex)};
+}
+export async function createCollection(db,name){
+ if(typeof name!=='string'||name.trim().length<1||name.length>LIMITS.collectionName)throw new RangeError('Collection name must be 1–100 characters.');
+ const stamp=now(),record={id:uuid(),kind:'collection',name:name.trim(),rev:1,updatedMs:stamp};
+ const tx=db.transaction(['library','revisions','vaultState'],'readwrite'),done=transactionDone(tx);
+ tx.objectStore('library').add(record);writeRevision(tx,'library',record.id,'upsert',record);await done;return record;
+}
+export async function updateGameTags(db,gameId,tags){
+ validateTags(tags);
+ const tx=db.transaction(['library','revisions','vaultState'],'readwrite'),done=transactionDone(tx),store=tx.objectStore('library'),req=store.get(gameId);
+ const game=await requestResult(req);if(!game||game.kind!=='game'){tx.abort();await done.catch(()=>{});throw new Error('GAME_NOT_FOUND');}
+ game.tags=tags;game.title=titleFrom(tags,game.title);game.rev+=1;game.updatedMs=now();store.put(game);writeRevision(tx,'library',gameId,'upsert',game);await done;return game;
+}
