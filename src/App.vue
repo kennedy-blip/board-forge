@@ -2,6 +2,7 @@
 import { computed,ref,onMounted,onUnmounted,nextTick } from 'vue';
 import { START_FEN,parseFen,serializeFen } from './engine/fen.js';
 import BoardCanvas from './components/BoardCanvas.vue';
+import ApkHub from './components/ApkHub.vue';
 import { legalMoves,applyMove } from './engine/movegen.js';
 import { generateSan } from './engine/san.js';
 import { parsePgn,serializePgn } from './engine/pgn.js';
@@ -11,7 +12,7 @@ import { syncOnce,getOrCreateVaultSalt } from './sync/client.js';
 import { validateRelayOrigin } from './sync/url-policy.js';
 const position=ref(parseFen(START_FEN)),selected=ref(null),history=ref([]),moveRecords=ref([]);
 const message=ref('White to move — select a piece to see its legal destinations.');
-const db=ref(null),libraryGames=ref([]),pgnDraft=ref(''),lintErrors=ref([]),reviewGame=ref(null),reviewPlies=ref([]),currentPly=ref(0),pendingMove=ref(null),fenDraft=ref(START_FEN),positionName=ref(''),savedPositions=ref([]),perftResults=ref([]),perftBusy=ref(false),perftDuration=ref(0),replayInterval=ref(1000),replayPlaying=ref(false),flipped=ref(false),showLegalDots=ref(true),cursorSquare=ref(0),annotationDraft=ref(''),annotationNag=ref(''),syncEnabled=ref(false),relayOrigin=ref(''),workspaceId=ref(''),relayToken=ref(''),syncPassphrase=ref(''),syncStatus=ref('Sync is off.');
+const db=ref(null),libraryGames=ref([]),pgnDraft=ref(''),lintErrors=ref([]),reviewGame=ref(null),reviewPlies=ref([]),currentPly=ref(0),pendingMove=ref(null),fenDraft=ref(START_FEN),positionName=ref(''),savedPositions=ref([]),perftResults=ref([]),perftBusy=ref(false),perftDuration=ref(0),replayInterval=ref(1000),replayPlaying=ref(false),flipped=ref(false),showLegalDots=ref(true),cursorSquare=ref(0),annotationDraft=ref(''),annotationNag=ref(''),showApkHub=ref(location.hash==='#/get-app'),syncEnabled=ref(false),relayOrigin=ref(''),workspaceId=ref(''),relayToken=ref(''),syncPassphrase=ref(''),syncStatus=ref('Sync is off.');
 let replayTimer=null;
 const targets=computed(()=>!showLegalDots.value||selected.value===null?[]:legalMoves(position.value).filter(m=>m.from===selected.value).map(m=>m.to));
 const boardSquares=computed(()=>Array.from({length:64},(_,i)=>flipped.value?Math.floor(i/8)*8+(7-i%8):(7-Math.floor(i/8))*8+i%8));
@@ -73,15 +74,17 @@ function stopReplay(){if(replayTimer){clearInterval(replayTimer);replayTimer=nul
 function toggleReplay(){if(replayPlaying.value){stopReplay();return;}if(!reviewGame.value||!reviewPlies.value.length)return;if(currentPly.value>=reviewPlies.value.length)jumpToPly(0);replayPlaying.value=true;replayTimer=setInterval(()=>jumpToPly(currentPly.value+1),replayInterval.value);}
 function setReplayInterval(value){replayInterval.value=Number(value);if(replayPlaying.value){stopReplay();toggleReplay();}}
 function runPerft(){if(perftBusy.value)return;perftBusy.value=true;perftResults.value=[];perftDuration.value=0;let worker;try{worker=new Worker(new URL('./engine/perft.worker.js',import.meta.url),{type:'module'});worker.onmessage=event=>{if(event.data.type==='result')perftResults.value.push(event.data);if(event.data.type==='done'){perftDuration.value=event.data.elapsedMs;perftBusy.value=false;worker.terminate();message.value='Perft self-test finished: '+perftResults.value.filter(x=>x.passed).length+'/'+perftResults.value.length+' reference checks passed.';}};worker.onerror=error=>{perftBusy.value=false;worker.terminate();message.value='Perft worker failed: '+error.message;};worker.postMessage({maxDepth:4});}catch(e){perftBusy.value=false;message.value='Perft self-test unavailable: '+e.message;}}
-function handleKeyboard(event){if(event.target?.matches?.('input,textarea,select')||event.target?.isContentEditable)return;const key=event.key.toLowerCase();if(event.ctrlKey||event.metaKey){if(key==='z'){event.preventDefault();undo();}return;}if(key==='arrowleft'&&reviewGame.value){event.preventDefault();jumpToPly(currentPly.value-1);}else if(key==='arrowright'&&reviewGame.value){event.preventDefault();jumpToPly(currentPly.value+1);}else if(key==='arrowup'&&reviewGame.value){event.preventDefault();jumpToPly(currentPly.value-5);}else if(key==='arrowdown'&&reviewGame.value){event.preventDefault();jumpToPly(currentPly.value+5);}else if(key==='home'&&reviewGame.value){event.preventDefault();jumpToPly(0);}else if(key==='end'&&reviewGame.value){event.preventDefault();jumpToPly(reviewPlies.value.length);}else if(key==='f'){flipped.value=!flipped.value;}else if(key==='l'){showLegalDots.value=!showLegalDots.value;}else if(key==='r'){toggleReplay();}else if(key==='escape'){selected.value=null;pendingMove.value=null;}}
+function handleHashChange(){showApkHub.value=location.hash==='#/get-app';}
+function handleKeyboard(event){if(showApkHub.value)return;if(event.target?.matches?.('input,textarea,select')||event.target?.isContentEditable)return;const key=event.key.toLowerCase();if(event.ctrlKey||event.metaKey){if(key==='z'){event.preventDefault();undo();}return;}if(key==='arrowleft'&&reviewGame.value){event.preventDefault();jumpToPly(currentPly.value-1);}else if(key==='arrowright'&&reviewGame.value){event.preventDefault();jumpToPly(currentPly.value+1);}else if(key==='arrowup'&&reviewGame.value){event.preventDefault();jumpToPly(currentPly.value-5);}else if(key==='arrowdown'&&reviewGame.value){event.preventDefault();jumpToPly(currentPly.value+5);}else if(key==='home'&&reviewGame.value){event.preventDefault();jumpToPly(0);}else if(key==='end'&&reviewGame.value){event.preventDefault();jumpToPly(reviewPlies.value.length);}else if(key==='f'){flipped.value=!flipped.value;}else if(key==='l'){showLegalDots.value=!showLegalDots.value;}else if(key==='r'){toggleReplay();}else if(key==='escape'){selected.value=null;pendingMove.value=null;}}
 function accessibleKey(event,square){if(event.key==='Enter'||event.key===' '){event.preventDefault();clickSquare(square);return;}const delta={ArrowRight:1,ArrowLeft:-1,ArrowUp:8,ArrowDown:-8}[event.key];if(delta===undefined)return;event.preventDefault();const next=square+delta;if(next<0||next>63||((event.key==='ArrowRight'||event.key==='ArrowLeft')&&Math.floor(next/8)!==Math.floor(square/8)))return;cursorSquare.value=next;nextTick(()=>document.querySelector('[data-accessible-square="'+next+'"]')?.focus());}
-onMounted(()=>window.addEventListener('keydown',handleKeyboard));
-onUnmounted(()=>{stopReplay();window.removeEventListener('keydown',handleKeyboard);});
+onMounted(()=>{window.addEventListener('keydown',handleKeyboard);window.addEventListener('hashchange',handleHashChange);});
+onUnmounted(()=>{stopReplay();window.removeEventListener('keydown',handleKeyboard);window.removeEventListener('hashchange',handleHashChange);});
 </script>
 <template>
  <div class="shell">
-  <header class="topbar"><div class="brand">BOARD<span>·</span>FORGE</div><div class="status">OFFLINE CHESS STUDY STUDIO · v1.0.0</div></header>
-  <main class="work">
+  <header class="topbar"><div class="brand">BOARD<span>·</span>FORGE</div><div class="status">OFFLINE CHESS STUDY STUDIO · v1.0.0 · <a href="#/get-app">Get App</a></div></header>
+  <ApkHub v-if="showApkHub" />
+  <main v-else class="work">
    <section class="board-wrap" aria-label="Chess board">
     <BoardCanvas :position="position" :selected="selected" :targets="targets" :flipped="flipped" @square="clickSquare" @drag="handleDrag" />
    </section>
