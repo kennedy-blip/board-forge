@@ -1,8 +1,10 @@
 package com.boardforge.app;
 
 import android.app.Activity;
+import android.database.Cursor;
 import android.content.Intent;
 import android.net.Uri;
+import android.provider.OpenableColumns;
 import android.util.Base64;
 
 import com.getcapacitor.ActivityResult;
@@ -68,6 +70,11 @@ public class DocumentIOPlugin extends Plugin {
             JSObject response = new JSObject();
             response.put("id", target.getName());
             response.put("size", size);
+            String displayName = uri.getLastPathSegment();
+            try (Cursor cursor = getContext().getContentResolver().query(uri, new String[] { OpenableColumns.DISPLAY_NAME }, null, null, null)) {
+                if (cursor != null && cursor.moveToFirst()) displayName = cursor.getString(0);
+            }
+            response.put("name", displayName == null ? "import.dat" : displayName);
             call.resolve(response);
         } catch (Exception error) {
             target.delete();
