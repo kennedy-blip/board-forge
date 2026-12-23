@@ -27,7 +27,7 @@ async function copyFen(){try{await navigator.clipboard.writeText(fen());message.
     <main class="work">
       <section class="board-wrap" aria-label="Chess board">
         <div class="board" role="grid" aria-label="Chess board">
-          <button v-for="i in 64" :key="i" class="square" :class="[Math.floor((i-1)/8)%2===(i-1)%8%2?'light':'dark',{selected:selected===64-i,target:targets.includes(64-i)}]" :aria-label="String.fromCharCode(97+(64-i)%8)+(Math.floor((64-i)/8)+1)" @click="clickSquare(64-i)">
+          <button v-for="i in 64" :key="i" class="square" :class="[((Math.floor((64-i)/8)+(64-i)%8)%2===0?'dark':'light'),{selected:selected===64-i,target:targets.includes(64-i)}]" :aria-label="String.fromCharCode(97+(64-i)%8)+(Math.floor((64-i)/8)+1)" @click="clickSquare(64-i)">
             <span class="piece">{{symbols[position.board[64-i]]||''}}</span>
           </button>
         </div>
