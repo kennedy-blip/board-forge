@@ -1,0 +1,7 @@
+{
+  "appId": "com.boardforge.app",
+  "appName": "BOARD-FORGE",
+  "webDir": "dist",
+  "bundledWebRuntime": false,
+  "server": { "androidScheme": "https" }
+}
