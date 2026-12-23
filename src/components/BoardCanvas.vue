@@ -1,6 +1,7 @@
 <script setup>
 import { ref,onMounted,onUnmounted,watch } from 'vue';
 import { drawPiece } from '../renderer/piece-paths.js';
+import { exportBoardSvg } from '../renderer/svg-export.js';
 const props=defineProps({position:{type:Object,required:true},selected:{type:Number,default:null},targets:{type:Array,default:()=>[]},drillSquares:{type:Array,default:()=>[]},flipped:{type:Boolean,default:false}});
 const emit=defineEmits(['square','drag']);
 const canvas=ref(null);let observer=null,pointerStart=null,suppressClick=false;
@@ -19,6 +20,9 @@ function draw(){
   if(col===0){ctx.fillStyle=light?'#425c52':'#e2eee7';ctx.font='600 '+Math.max(9,cell*.13)+'px system-ui';ctx.textAlign='left';ctx.textBaseline='top';ctx.fillText(String(Math.floor(sq/8)+1),x+4,y+3);}
  }
 }
+function toPng(){return new Promise((resolve,reject)=>canvas.value.toBlob(blob=>blob?resolve(blob):reject(new Error('PNG_EXPORT_FAILED')),'image/png'));}
+function toSvg(){return new Blob([exportBoardSvg(props.position.board,{flipped:props.flipped,selected:props.selected,targets:props.targets,drillSquares:props.drillSquares})],{type:'image/svg+xml;charset=utf-8'});}
+defineExpose({toPng,toSvg});
 function click(event){if(suppressClick){suppressClick=false;return;}emit('square',squareAt(event));}
 function pointerDown(event){const sq=squareAt(event);if(props.position.board[sq])pointerStart=sq;}
 function pointerUp(event){if(pointerStart===null)return;const end=squareAt(event),start=pointerStart;pointerStart=null;if(start!==end){suppressClick=true;emit('drag',{from:start,to:end});}}
