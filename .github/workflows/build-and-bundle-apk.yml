@@ -49,6 +49,14 @@ jobs:
       - run: npm run build
       - run: npm run e2e
       - run: npm run parity
+      - uses: actions/upload-artifact@v4
+        with:
+          name: board-forge-web-reports
+          path: |
+            dist/
+            source-audit.json
+            parity-report.json
+          if-no-files-found: error
 
   android:
     runs-on: ubuntu-latest
