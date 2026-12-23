@@ -39,6 +39,14 @@ public final class DocumentStreamHelper {
         }
     }
 
+    public static void writeChunk(File file, long offset, byte[] bytes) throws IOException {
+        if (offset < 0 || bytes.length > CHUNK_LIMIT) throw new IOException("DOCUMENT_CHUNK_LIMIT");
+        try (RandomAccessFile output = new RandomAccessFile(file, "rw")) {
+            output.seek(offset);
+            output.write(bytes);
+        }
+    }
+
     public static byte[] encodeInline(String value) throws IOException {
         byte[] bytes = value.getBytes(java.nio.charset.StandardCharsets.UTF_8);
         if (bytes.length > INLINE_LIMIT) throw new IOException("DOCUMENT_INLINE_LIMIT");
