@@ -20,6 +20,8 @@ await walk('.');
 const total=Object.values(bytes).reduce((a,b)=>a+b,0);
 const languages=Object.fromEntries(Object.entries(bytes).map(([k,v])=>[k,{bytes:v,percent:total?+(100*v/total).toFixed(2):0,target:targets[k],deviation:total?+(100*v/total-targets[k]).toFixed(2):-targets[k]}]));
 const report={languages,totalBytes:total,typescriptFiles,typescriptPercent:typescriptFiles?100:0,generatedAt:new Date().toISOString()};
-await writeFile('source-audit.json',JSON.stringify(report,null,2)+'\n');
+const reportText=JSON.stringify(report,null,2)+'\n';
+await writeFile('source-audit.json',reportText);
+try{await writeFile('dist/source-audit.json',reportText);}catch{}
 if(typescriptFiles) process.exit(1);
 console.log('Source audit written. Language target enforcement begins as implementation phases add sources.');
