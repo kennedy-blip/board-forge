@@ -1,5 +1,5 @@
 <script setup>
-import { computed,ref,onMounted,onUnmounted } from 'vue';
+import { computed,ref,onMounted,onUnmounted,nextTick } from 'vue';
 import { START_FEN,parseFen,serializeFen } from './engine/fen.js';
 import { legalMoves,applyMove } from './engine/movegen.js';
 import { generateSan } from './engine/san.js';
@@ -8,9 +8,10 @@ import { materialCount } from './engine/material.js';
 import { openVault,readAll,addGameWithPlies,savePosition } from './db/repository.js';
 const position=ref(parseFen(START_FEN)),selected=ref(null),history=ref([]),moveRecords=ref([]);
 const message=ref('White to move — select a piece to see its legal destinations.');
-const db=ref(null),libraryGames=ref([]),pgnDraft=ref(''),lintErrors=ref([]),reviewGame=ref(null),reviewPlies=ref([]),currentPly=ref(0),pendingMove=ref(null),fenDraft=ref(START_FEN),positionName=ref(''),savedPositions=ref([]),perftResults=ref([]),perftBusy=ref(false),perftDuration=ref(0),replayInterval=ref(1000),replayPlaying=ref(false);
+const db=ref(null),libraryGames=ref([]),pgnDraft=ref(''),lintErrors=ref([]),reviewGame=ref(null),reviewPlies=ref([]),currentPly=ref(0),pendingMove=ref(null),fenDraft=ref(START_FEN),positionName=ref(''),savedPositions=ref([]),perftResults=ref([]),perftBusy=ref(false),perftDuration=ref(0),replayInterval=ref(1000),replayPlaying=ref(false),flipped=ref(false),showLegalDots=ref(true),cursorSquare=ref(0);
 let replayTimer=null;
-const targets=computed(()=>selected.value===null?[]:legalMoves(position.value).filter(m=>m.from===selected.value).map(m=>m.to));
+const targets=computed(()=>!showLegalDots.value||selected.value===null?[]:legalMoves(position.value).filter(m=>m.from===selected.value).map(m=>m.to));
+const boardSquares=computed(()=>Array.from({length:64},(_,i)=>flipped.value?i:63-i));
 const material=computed(()=>materialCount(position.value.board));
 const symbols={K:'♔',Q:'♕',R:'♖',B:'♗',N:'♘',P:'♙',k:'♚',q:'♛',r:'♜',b:'♝',n:'♞',p:'♟'};
 async function loadLibrary(){if(!db.value)return;libraryGames.value=(await readAll(db.value,'library')).filter(x=>x.kind==='game').sort((a,b)=>b.updatedMs-a.updatedMs);savedPositions.value=(await readAll(db.value,'positions')).filter(x=>x.kind==='position').sort((a,b)=>b.updatedMs-a.updatedMs);}
@@ -62,7 +63,10 @@ function stopReplay(){if(replayTimer){clearInterval(replayTimer);replayTimer=nul
 function toggleReplay(){if(replayPlaying.value){stopReplay();return;}if(!reviewGame.value||!reviewPlies.value.length)return;if(currentPly.value>=reviewPlies.value.length)jumpToPly(0);replayPlaying.value=true;replayTimer=setInterval(()=>jumpToPly(currentPly.value+1),replayInterval.value);}
 function setReplayInterval(value){replayInterval.value=Number(value);if(replayPlaying.value){stopReplay();toggleReplay();}}
 function runPerft(){if(perftBusy.value)return;perftBusy.value=true;perftResults.value=[];perftDuration.value=0;let worker;try{worker=new Worker(new URL('./engine/perft.worker.js',import.meta.url),{type:'module'});worker.onmessage=event=>{if(event.data.type==='result')perftResults.value.push(event.data);if(event.data.type==='done'){perftDuration.value=event.data.elapsedMs;perftBusy.value=false;worker.terminate();message.value='Perft self-test finished: '+perftResults.value.filter(x=>x.passed).length+'/'+perftResults.value.length+' reference checks passed.';}};worker.onerror=error=>{perftBusy.value=false;worker.terminate();message.value='Perft worker failed: '+error.message;};worker.postMessage({maxDepth:4});}catch(e){perftBusy.value=false;message.value='Perft self-test unavailable: '+e.message;}}
-onUnmounted(stopReplay);
+function handleKeyboard(event){if(event.target?.matches?.('input,textarea,select')||event.target?.isContentEditable)return;const key=event.key.toLowerCase();if(event.ctrlKey||event.metaKey){if(key==='z'){event.preventDefault();undo();}return;}if(key==='arrowleft'&&reviewGame.value){event.preventDefault();jumpToPly(currentPly.value-1);}else if(key==='arrowright'&&reviewGame.value){event.preventDefault();jumpToPly(currentPly.value+1);}else if(key==='arrowup'&&reviewGame.value){event.preventDefault();jumpToPly(currentPly.value-5);}else if(key==='arrowdown'&&reviewGame.value){event.preventDefault();jumpToPly(currentPly.value+5);}else if(key==='home'&&reviewGame.value){event.preventDefault();jumpToPly(0);}else if(key==='end'&&reviewGame.value){event.preventDefault();jumpToPly(reviewPlies.value.length);}else if(key==='f'){flipped.value=!flipped.value;}else if(key==='l'){showLegalDots.value=!showLegalDots.value;}else if(key==='r'){toggleReplay();}else if(key==='escape'){selected.value=null;pendingMove.value=null;}}
+function accessibleKey(event,square){if(event.key==='Enter'||event.key===' '){event.preventDefault();clickSquare(square);return;}const delta={ArrowRight:1,ArrowLeft:-1,ArrowUp:8,ArrowDown:-8}[event.key];if(delta===undefined)return;event.preventDefault();const next=square+delta;if(next<0||next>63||((event.key==='ArrowRight'||event.key==='ArrowLeft')&&Math.floor(next/8)!==Math.floor(square/8)))return;cursorSquare.value=next;nextTick(()=>document.querySelector('[data-accessible-square="'+next+'"]')?.focus());}
+onMounted(()=>window.addEventListener('keydown',handleKeyboard));
+onUnmounted(()=>{stopReplay();window.removeEventListener('keydown',handleKeyboard);});
 </script>
 <template>
  <div class="shell">
@@ -70,8 +74,8 @@ onUnmounted(stopReplay);
   <main class="work">
    <section class="board-wrap" aria-label="Chess board">
     <div class="board" role="grid" aria-label="Chess board">
-     <button v-for="i in 64" :key="i" class="square" :class="[ ((Math.floor((64-i)/8)+(64-i)%8)%2===0?'dark':'light'),{selected:selected===64-i,target:targets.includes(64-i)}]" :aria-label="String.fromCharCode(97+(64-i)%8)+(Math.floor((64-i)/8)+1)" @click="clickSquare(64-i)">
-      <span class="piece">{{symbols[position.board[64-i]]||''}}</span>
+     <button v-for="square in boardSquares" :key="square" class="square" :class="[ ((square%8+Math.floor(square/8))%2===0?'dark':'light'),{selected:selected===square,target:targets.includes(square)}]" :aria-label="String.fromCharCode(97+square%8)+(Math.floor(square/8)+1)" @click="clickSquare(square)">
+      <span class="piece">{{symbols[position.board[square]]||''}}</span>
      </button>
     </div>
    </section>
@@ -81,7 +85,7 @@ onUnmounted(stopReplay);
      <button @click="undo" :disabled="!history.length||!!reviewGame">Take back</button>
      <button @click="reset">Start a board</button>
      <button @click="saveCurrentGame" :disabled="!moveRecords.length||!!reviewGame">Save game</button>
-     <button @click="copyFen">Copy FEN</button>
+     <button @click="copyFen">Copy FEN</button><button @click="flipped=!flipped">Flip board</button><button @click="showLegalDots=!showLegalDots">{{showLegalDots?'Hide':'Show'}} legal dots</button>
     </div>
     <div v-if="reviewGame" class="panel-block">
      <h3>Game review · {{reviewGame.title}}</h3>
@@ -90,6 +94,7 @@ onUnmounted(stopReplay);
      <div class="actions"><button @click="toggleReplay">{{replayPlaying?'Pause replay':'Replay loop'}}</button><input type="range" min="250" max="4000" step="250" :value="replayInterval" @input="setReplayInterval($event.target.value)"/><small>{{replayInterval}} ms / ply</small></div>
      <div class="moves"><button v-for="ply in reviewPlies" :key="ply.id" class="move-link" @click="jumpToPly(ply.plyIndex)">{{ply.plyIndex}}. {{ply.san}}</button></div>
     </div>
+    <details class="accessible-panel"><summary>Accessible keyboard board</summary><div class="accessible-grid" role="grid"><button v-for="square in boardSquares" :key="square" :data-accessible-square="square" :tabindex="cursorSquare===square?0:-1" :aria-label="String.fromCharCode(97+square%8)+(Math.floor(square/8)+1)+(position.board[square]?', '+position.board[square] : ', empty square')" @focus="cursorSquare=square" @keydown="accessibleKey($event,square)" @click="clickSquare(square)">{{symbols[position.board[square]]||'·'}}</button></div><small>Arrow keys move the cursor. Enter selects or moves a piece.</small></details>
     <h3>Material count</h3><p>White {{material.w}} · Black {{material.b}}</p>
     <small>Material count only — not an engine evaluation.</small>
     <h3>Perft self-test</h3><p>Published legal-move reference counts — not an engine benchmark.</p><div class="actions"><button @click="runPerft" :disabled="perftBusy">{{perftBusy?'Running…':'Run depth 1–4 self-test'}}</button></div><p v-if="perftResults.length">{{perftResults.filter(x=>x.passed).length}} / {{perftResults.length}} passed · {{Math.round(perftDuration)}} ms total</p><div v-for="result in perftResults" :key="result.name+result.depth" class="perft-row"><span>{{result.name}} · d{{result.depth}}</span><strong>{{result.actual.toLocaleString()}} / {{result.expected.toLocaleString()}} {{result.passed?'PASS':'FAIL'}}</strong></div>
