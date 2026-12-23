@@ -120,7 +120,7 @@ onUnmounted(()=>{stopReplay();window.removeEventListener('keydown',handleKeyboar
     <BoardCanvas :position="position" :selected="selected" :targets="targets" :drill-squares="drillSquares" :flipped="flipped" @square="clickSquare" @drag="handleDrag" />
    </section>
    <aside class="side">
-    <h1>Chess study surface</h1><p>{{message}}</p>
+    <h1>Chess study surface</h1><p role="status" aria-live="polite" aria-atomic="true">{{message}}</p>
     <div class="actions">
      <button @click="undo" :disabled="!history.length||!!reviewGame">Take back</button>
      <button @click="reset">Start a board</button>
