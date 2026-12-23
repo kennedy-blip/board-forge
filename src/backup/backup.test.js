@@ -27,8 +27,8 @@ describe('Portable backup and restore',()=>{
   await expect(decryptBackupBytes(encrypted,'incorrect phrase')).rejects.toMatchObject({code:'BACKUP_DECRYPT_FAILED'});
   db.close();
  });
- it('rejects unsafe ZIP entry paths before inflation',()=>{
+ it('rejects unsafe ZIP entry paths before inflation',async()=>{
   const archive=zipSync({'../escape':strToU8('x'),'library.json':strToU8('[]'),'moves.json':strToU8('[]'),'positions.json':strToU8('[]'),'settings.json':strToU8('[]')});
-  expect(()=>previewBackup(archive)).toThrow();
+  await expect(previewBackup(archive)).rejects.toThrow();
  });
 });
