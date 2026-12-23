@@ -26,3 +26,15 @@ test('FEN validation displays the engine error code',async({page})=>{
  await page.getByRole('button',{name:'Load position'}).click();
  await expect(page.getByText(/FEN_KINGS/)).toBeVisible();
 });
+
+test('saved lines accept only the expected sequence in Line Drill',async({page})=>{
+ await page.goto('/');
+ const board=page.locator('canvas.board-canvas'),box=await board.boundingBox(),cell=box.width/8;
+ const square=async(file,rank)=>board.click({position:{x:(file+0.5)*cell,y:(8-rank+0.5)*cell}});
+ await square(4,2);await square(4,4);await square(4,7);await square(4,5);
+ await page.getByPlaceholder('Line name').fill('Two-ply test line');
+ await page.getByRole('button',{name:'Save current line'}).click();
+ await page.getByRole('button',{name:'Practice'}).click();
+ await square(4,2);await square(4,4);await square(4,7);await square(4,5);
+ await expect(page.getByText('Line complete. Accuracy 100%.')).toBeVisible();
+});
