@@ -8,20 +8,26 @@ on:
 permissions:
   contents: read
 jobs:
-  rust:
-    if: \${{ hashFiles('engine-rust/Cargo.toml') != '' }}
+  engine-and-relay:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
-      - run: cargo test --locked --manifest-path engine-rust/Cargo.toml
-  relay:
-    if: \${{ hashFiles('relay-go/go.mod') != '' }}
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
         with:
           go-version: '1.22'
-      - run: go test ./...
-        working-directory: relay-go
+      - name: Run Rust reference tests when the engine phase exists
+        run: |
+          if [ -f engine-rust/Cargo.toml ]; then
+            cargo test --locked --manifest-path engine-rust/Cargo.toml
+          else
+            echo "Rust parity not run in this build environment: engine-rust/Cargo.toml is not present yet."
+          fi
+      - name: Run relay contract tests when the relay phase exists
+        run: |
+          if [ -f relay-go/go.mod ]; then
+            cd relay-go
+            go test ./...
+          else
+            echo "Relay contract not run in this build environment: relay-go/go.mod is not present yet."
+          fi
