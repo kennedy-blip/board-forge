@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
-APK="\${1:?APK path required}"
-REPORT="\${2:?verification report path required}"
+APK="${1:?APK path required}"
+REPORT="${2:?verification report path required}"
 if [[ ! -f "$APK" ]]; then echo "APK not found: $APK" >&2; exit 1; fi
 APKSIGNER="$(command -v apksigner || find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
 AAPT2="$(command -v aapt2 || find "$ANDROID_HOME/build-tools" -type f -name aapt2 | sort -V | tail -n 1)"
