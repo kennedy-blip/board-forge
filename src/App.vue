@@ -5,24 +5,38 @@ import { legalMoves,applyMove } from './engine/movegen.js';
 import { generateSan } from './engine/san.js';
 import { parsePgn } from './engine/pgn.js';
 import { materialCount } from './engine/material.js';
-import { openVault,readAll,addGameWithPlies } from './db/repository.js';
+import { openVault,readAll,addGameWithPlies,savePosition } from './db/repository.js';
 const position=ref(parseFen(START_FEN)),selected=ref(null),history=ref([]),moveRecords=ref([]);
 const message=ref('White to move — select a piece to see its legal destinations.');
-const db=ref(null),libraryGames=ref([]),pgnDraft=ref(''),lintErrors=ref([]),reviewGame=ref(null),reviewPlies=ref([]),currentPly=ref(0);
+const db=ref(null),libraryGames=ref([]),pgnDraft=ref(''),lintErrors=ref([]),reviewGame=ref(null),reviewPlies=ref([]),currentPly=ref(0),pendingMove=ref(null),fenDraft=ref(START_FEN),positionName=ref(''),savedPositions=ref([]);
 const targets=computed(()=>selected.value===null?[]:legalMoves(position.value).filter(m=>m.from===selected.value).map(m=>m.to));
 const material=computed(()=>materialCount(position.value.board));
 const symbols={K:'♔',Q:'♕',R:'♖',B:'♗',N:'♘',P:'♙',k:'♚',q:'♛',r:'♜',b:'♝',n:'♞',p:'♟'};
-async function loadLibrary(){if(!db.value)return;libraryGames.value=(await readAll(db.value,'library')).filter(x=>x.kind==='game').sort((a,b)=>b.updatedMs-a.updatedMs);}
+async function loadLibrary(){if(!db.value)return;libraryGames.value=(await readAll(db.value,'library')).filter(x=>x.kind==='game').sort((a,b)=>b.updatedMs-a.updatedMs);savedPositions.value=(await readAll(db.value,'positions')).filter(x=>x.kind==='position').sort((a,b)=>b.updatedMs-a.updatedMs);}
 onMounted(async()=>{try{db.value=await openVault();await loadLibrary();}catch(e){message.value='Local library unavailable: '+e.message;}});
+function applyBoardMove(move){
+ const san=generateSan(position.value,move),next=applyMove(position.value,move),fenAfter=serializeFen(next);
+ history.value.push(serializeFen(position.value));
+ moveRecords.value.push({san,uci:String.fromCharCode(97+move.from%8)+(Math.floor(move.from/8)+1)+String.fromCharCode(97+move.to%8)+(Math.floor(move.to/8)+1)+(move.promotion||''),fenAfter,halfmove:next.halfmove,fullmove:next.fullmove});
+ position.value=next;selected.value=null;pendingMove.value=null;message.value=(position.value.side==='w'?'White':'Black')+' to move.';
+}
 function clickSquare(i){
  if(reviewGame.value){message.value='Game review is read-only. Start a new board to explore moves.';return;}
  const piece=position.value.board[i];
- if(selected.value!==null){const move=legalMoves(position.value).find(m=>m.from===selected.value&&m.to===i);if(move){const san=generateSan(position.value,move),next=applyMove(position.value,move),fenAfter=serializeFen(next);history.value.push(serializeFen(position.value));moveRecords.value.push({san,uci:String.fromCharCode(97+move.from%8)+(Math.floor(move.from/8)+1)+String.fromCharCode(97+move.to%8)+(Math.floor(move.to/8)+1)+(move.promotion||''),fenAfter,halfmove:next.halfmove,fullmove:next.fullmove});position.value=next;selected.value=null;message.value=(position.value.side==='w'?'White':'Black')+' to move.';return;}}
+ if(selected.value!==null){
+  const candidates=legalMoves(position.value).filter(m=>m.from===selected.value&&m.to===i);
+  if(candidates.length>1&&candidates.some(m=>m.promotion)){pendingMove.value={from:selected.value,to:i};selected.value=null;message.value='Choose a promotion piece.';return;}
+  if(candidates.length===1){applyBoardMove(candidates[0]);return;}
+ }
  if(piece&&(piece===piece.toUpperCase()?'w':'b')===position.value.side){selected.value=i;message.value=piece+' selected — choose a highlighted legal destination.';}
  else{selected.value=null;message.value='That is not a legal move.';}
 }
+function choosePromotion(piece){if(!pendingMove.value)return;const move=legalMoves(position.value).find(m=>m.from===pendingMove.value.from&&m.to===pendingMove.value.to&&m.promotion===piece);if(move)applyBoardMove(move);}
+function loadFen(){try{position.value=parseFen(fenDraft.value.trim());history.value=[];moveRecords.value=[];reviewGame.value=null;selected.value=null;message.value='FEN loaded. Structural validity does not prove reachability.';}catch(e){message.value=(e.code||'FEN_INVALID')+': '+e.message;}}
+async function saveNamedPosition(){if(!db.value){message.value='Local library is unavailable.';return;}try{await savePosition(db.value,{name:positionName.value,fen:fen(),note:''});positionName.value='';await loadLibrary();message.value='Position saved to Position Compass.';}catch(e){message.value=e.code||e.message;}}
+function openPosition(item){position.value=parseFen(item.fen);history.value=[];moveRecords.value=[];reviewGame.value=null;selected.value=null;message.value='Loaded saved position: '+item.name;}
 function undo(){if(reviewGame.value){message.value='Review navigation uses the move controls.';return;}const prev=history.value.pop();if(prev){position.value=parseFen(prev);moveRecords.value.pop();selected.value=null;message.value='Last move taken back.';}}
-function reset(){position.value=parseFen(START_FEN);history.value=[];moveRecords.value=[];selected.value=null;reviewGame.value=null;reviewPlies.value=[];currentPly.value=0;message.value='Initial position — White to move.';}
+function reset(){position.value=parseFen(START_FEN);history.value=[];moveRecords.value=[];selected.value=null;pendingMove.value=null;reviewGame.value=null;reviewPlies.value=[];currentPly.value=0;fenDraft.value=START_FEN;message.value='Initial position — White to move.';}
 function fen(){return serializeFen(position.value);}
 async function copyFen(){try{await navigator.clipboard.writeText(fen());message.value='FEN copied.';}catch{message.value='Clipboard unavailable; select the FEN field to copy it.';}}
 async function saveCurrentGame(){
@@ -72,6 +86,9 @@ function jumpToPly(index){if(!reviewGame.value)return;currentPly.value=Math.max(
     <h3>Material count</h3><p>White {{material.w}} · Black {{material.b}}</p>
     <small>Material count only — not an engine evaluation.</small>
     <h3>Position FEN</h3><input class="tool" style="width:100%" :value="fen()" readonly aria-label="Current FEN" />
+    <div v-if="pendingMove" class="promotion-picker"><strong>Promote pawn</strong><button v-for="piece in ['q','r','b','n']" :key="piece" @click="choosePromotion(piece)">{{piece.toUpperCase()}}</button><button @click="pendingMove=null">Cancel</button></div>
+    <h3>Load FEN</h3><textarea v-model="fenDraft" class="pgn-input" rows="2" aria-label="FEN input"></textarea><div class="actions"><button @click="loadFen">Load position</button></div>
+    <h3>Position Compass</h3><div class="actions"><input v-model="positionName" class="tool" placeholder="Position name" maxlength="120"/><button @click="saveNamedPosition" :disabled="!positionName.trim()">Save position</button></div><div v-for="item in savedPositions" :key="item.id" class="game-row"><strong>{{item.name}}</strong><button @click="openPosition(item)">Load</button></div>
     <h3>PGN import</h3>
     <textarea v-model="pgnDraft" class="pgn-input" rows="5" placeholder="Paste one or more PGN games here"></textarea>
     <div class="actions"><button @click="importPgn" :disabled="!pgnDraft.trim()">Lint and import valid games</button></div>
