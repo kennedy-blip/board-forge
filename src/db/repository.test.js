@@ -1,7 +1,7 @@
 import 'fake-indexeddb/auto';
 import { beforeEach,afterEach,describe,it,expect } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { openVault,readAll,addGameWithPlies,savePosition,saveLine } from './repository.js';
+import { openVault,readAll,addGameWithPlies,savePosition,saveLine,resetVault } from './repository.js';
 import { STORE_NAMES } from './schema.js';
 let db;
 const removeDb=()=>new Promise((resolve,reject)=>{const req=indexedDB.deleteDatabase('board-forge');req.onsuccess=resolve;req.onerror=()=>reject(req.error);req.onblocked=resolve;});
@@ -49,4 +49,12 @@ describe('Board Forge IndexedDB v1',()=>{
   expect(line.plies).toEqual(['e2e4','e7e5']);
   await expect(saveLine(db,{name:'Illegal',startFen:'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1',plies:['e2e5']})).rejects.toMatchObject({code:'MOVE_ILLEGAL'});
  });
+ 
+it('resets all five stores in one transaction',async()=>{
+ await addGameWithPlies(db,{tags:[],plies:[]});
+ await savePosition(db,{name:'Start',fen:'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1'});
+ await resetVault(db);
+ for(const name of STORE_NAMES)expect(await readAll(db,name)).toHaveLength(0);
+});
+
 });
