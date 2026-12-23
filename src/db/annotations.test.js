@@ -10,7 +10,7 @@ describe('Atomic annotations and optional sync queue',()=>{
   const {plies}=await addGameWithPlies(db,{tags:[],plies:[{san:'e4',uci:'e2e4',fenAfter:'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq e3 0 1'}]});
   const saved=await saveAnnotation(db,plies[0].id,{comment:'Central space',nag:1});
   expect(saved).toMatchObject({comment:'Central space',nag:1,rev:2});
-  expect((await readAll(db,'revisions')).map(x=>x.seq).sort((a,b)=>a-b)).toEqual([1,2]);
+  expect((await readAll(db,'revisions')).map(x=>x.seq).sort((a,b)=>a-b)).toEqual([1,2,3]);
  });
  it('queues each record in the same transaction when sync is enabled',async()=>{
   await addGameWithPlies(db,{tags:[],plies:[{san:'e4',uci:'e2e4',fenAfter:'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq e3 0 1'}]},{syncEnabled:true});
