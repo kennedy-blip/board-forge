@@ -149,7 +149,6 @@ export async function putSetting(db,key,value){
 export async function saveDrillResult(db,result){
  if(!['square','colour','knight'].includes(result.mode))throw new TypeError('Invalid drill mode.');
  const stamp=now(),record={id:uuid(),kind:'drillResult',mode:result.mode,attempts:result.attempts,correct:result.correct,elapsedMs:result.elapsedMs,seed:result.seed,atMs:result.atMs||stamp,rev:1,updatedMs:stamp};
- const tx=db.transaction(['positions','revisions'],'readwrite'),done=transactionDone(tx);tx.objectStore('positions').add(record);
- const revisionTx=tx.objectStore('revisions');revisionTx.add({id:uuid(),kind:'op',resource:'positions',entityId:record.id,action:'upsert',seq:stamp,payload:record,createdAtMs:stamp,rev:1,updatedMs:stamp});
+ const tx=db.transaction(['positions','revisions','vaultState'],'readwrite'),done=transactionDone(tx);tx.objectStore('positions').add(record);writeRevision(tx,'positions',record.id,'upsert',record);
  await done;return record;
 }
