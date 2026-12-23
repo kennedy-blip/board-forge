@@ -23,3 +23,16 @@ export function drawPiece(ctx,piece,cx,cy,size){
  }
  ctx.restore();
 }
+
+export function pieceSvgMarkup(piece,x,y,size){
+ const type=piece.toLowerCase(),white=piece===piece.toUpperCase(),fill=white?'#f8f5e9':'#17232b',stroke=white?'#263b45':'#e7f1f5';
+ const base='<path d="M18 78h64v9H18z M25 88h50v7H25z"/>';
+ let shape='';
+ if(type==='p')shape='<circle cx="50" cy="23" r="13"/><path d="M39 39Q18 65 30 78h40Q82 65 61 39z"/>';
+ else if(type==='n')shape='<path d="M23 78l6-22-5-13 15-18 26-6 12 16-8 14 10 29z"/><path d="M39 28l13 15-12 6" fill="none"/><circle cx="60" cy="34" r="2"/>';
+ else if(type==='b')shape='<circle cx="50" cy="21" r="12"/><path d="M43 36Q21 61 30 78h40Q79 61 57 36z"/><path d="M59 15L43 43" fill="none"/>';
+ else if(type==='r')shape='<path d="M22 20h15v12h8V20h10v12h8V20h15l-4 58H26z"/>';
+ else if(type==='q')shape='<path d="M25 34l9 26h32l9-26-12 12-13-20-13 20z"/>'+[25,37,50,63,75].map((cx,index)=>'<circle cx="'+cx+'" cy="'+(index===2?23:31)+'" r="5"/>').join('');
+ else shape='<path d="M43 18h14v13h13v13H57v10l11 24H32l11-24V44H30V31h13z"/>';
+ return '<g transform="translate('+x+' '+y+') scale('+(size/100)+')" fill="'+fill+'" stroke="'+stroke+'" stroke-width="4" stroke-linejoin="round" stroke-linecap="round">'+shape+base+'</g>';
+}
