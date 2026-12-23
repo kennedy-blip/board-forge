@@ -22,6 +22,7 @@ func NewStore(dsn string) (*Store, error) {
 	if err != nil { return nil, err }
 	db.SetMaxOpenConns(8)
 	if _, err = db.Exec("PRAGMA journal_mode=WAL"); err != nil { db.Close(); return nil, err }
+	if _, err = db.Exec("PRAGMA busy_timeout=5000"); err != nil { db.Close(); return nil, err }
 	if _, err = db.Exec("PRAGMA foreign_keys=ON"); err != nil { db.Close(); return nil, err }
 	s := &Store{db: db}
 	if err = s.initialize(context.Background()); err != nil { db.Close(); return nil, err }
