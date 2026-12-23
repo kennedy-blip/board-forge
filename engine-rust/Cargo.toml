@@ -1,0 +1,12 @@
+[package]
+name = "board-forge-engine"
+version = "1.0.0"
+edition = "2021"
+
+[lib]
+name = "board_forge_engine"
+path = "src/lib.rs"
+
+[[bin]]
+name = "board-forge-engine"
+path = "src/main.rs"
