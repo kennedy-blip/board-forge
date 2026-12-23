@@ -152,3 +152,7 @@ export async function saveDrillResult(db,result){
  const tx=db.transaction(['positions','revisions','vaultState'],'readwrite'),done=transactionDone(tx);tx.objectStore('positions').add(record);writeRevision(tx,'positions',record.id,'upsert',record);
  await done;return record;
 }
+
+export async function resetVault(db){
+ const tx=db.transaction(STORE_NAMES,'readwrite'),done=transactionDone(tx);for(const name of STORE_NAMES)tx.objectStore(name).clear();await done;
+}
