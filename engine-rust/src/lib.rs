@@ -37,7 +37,9 @@ pub fn parse_fen(fen:&str)->Result<Position,String>{
 }
 pub fn serialize_fen(p:&Position)->String{
  let mut ranks=Vec::new();for r in (0..8).rev(){let mut out=String::new();let mut empty=0;for f in 0..8{let x=p.board[r*8+f];if x=='\0'{empty+=1}else{if empty>0{out.push(char::from_digit(empty,10).unwrap());empty=0}out.push(x)}}if empty>0{out.push(char::from_digit(empty,10).unwrap())}ranks.push(out)}
- format!("{} {} {} {} {} {}",ranks.join("/"),p.side,if p.castling.is_empty(){"-"}else{&p.castling},p.ep.map(|s|format!("{}{}",(b'a'+(s%8) as u8) as char,(b'1'+(s/8) as u8) as char).unwrap_or("-".into()),p.halfmove,p.fullmove)
+ let castling=if p.castling.is_empty(){"-".to_string()}else{p.castling.clone()};
+ let ep=match p.ep{Some(s)=>format!("{}{}",(b'a'+(s%8) as u8) as char,(b'1'+(s/8) as u8) as char),None=>"-".to_string()};
+ format!("{} {} {} {} {} {}",ranks.join("/"),p.side,castling,ep,p.halfmove,p.fullmove)
 }
 const KING_DIRS:[(i32,i32);8]=[(1,0),(1,1),(0,1),(-1,1),(-1,0),(-1,-1),(0,-1),(1,-1)];
 const KNIGHT_DIRS:[(i32,i32);8]=[(1,2),(2,1),(2,-1),(1,-2),(-1,-2),(-2,-1),(-2,1),(-1,2)];
