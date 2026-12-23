@@ -78,9 +78,9 @@ export function parsePgn(source,{strict=false}={}){
 
 const ROSTER=['Event','Site','Date','Round','White','Black','Result'];
 function escapeTag(value){return String(value).replace(/\\/g,'\\\\').replace(/"/g,'\\"');}
-function appendPlyTokens(ply,fenBefore){
+function appendPlyTokens(ply,fenBefore,firstInLine=false){
  const p=parseFen(fenBefore),side=p.side,number=p.fullmove,parts=[];
- if(side==='w'||!parts.length)parts.push(side==='w'?number+'.':number+'...');
+ if(side==='w'||firstInLine)parts.push(side==='w'?number+'.':number+'...');
  parts.push(ply.san);
  if(ply.nag!==null&&ply.nag!==undefined)parts.push('$'+ply.nag);
  if(ply.comment){if(/[{}]/.test(ply.comment))throw Object.assign(new Error('PGN comments cannot contain brace delimiters.'),{code:'PGN_COMMENT_UNSUPPORTED'});parts.push('{'+ply.comment+'}');}
@@ -96,9 +96,9 @@ export function serializePgn(game){
  const plies=game.plies||[],main=plies.filter(p=>!p.variationOf).sort((a,b)=>a.plyIndex-b.plyIndex);
  const byAnchor=anchor=>plies.filter(p=>p.variationOf===anchor);
  function renderBranch(first,beforeFen,anchor){
-  const output=[];let current=first,fen=beforeFen,guard=0;
+  const output=[];let current=first,fen=beforeFen,guard=0,firstInLine=true;
   while(current&&guard++<400){
-   const info=appendPlyTokens(current,fen);output.push(...info.parts);
+   const info=appendPlyTokens(current,fen,firstInLine);output.push(...info.parts);firstInLine=false;
    const after=plies.find(p=>p.plyIndex===current.plyIndex)?.fenAfter;
    const nested=byAnchor(current.plyIndex).filter(p=>p.parentPlyIndex===current.plyIndex-1);
    for(const alternative of nested)output.push('('+renderBranch(alternative,fen,current.plyIndex)+')');
@@ -108,8 +108,8 @@ export function serializePgn(game){
   return output.join(' ');
  }
  const moves=[];let fen=game.startFen||START_FEN;
- for(const ply of main){
-  const info=appendPlyTokens(ply,fen);moves.push(...info.parts);
+ for(let index=0;index<main.length;index++){
+  const ply=main[index];const info=appendPlyTokens(ply,fen,index===0);moves.push(...info.parts);
   const alternatives=byAnchor(ply.plyIndex).filter(p=>p.parentPlyIndex===ply.plyIndex-1);
   for(const alternative of alternatives)moves.push('('+renderBranch(alternative,fen,ply.plyIndex)+')');
   fen=ply.fenAfter||fen;
