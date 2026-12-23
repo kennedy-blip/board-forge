@@ -1,0 +1,43 @@
+{
+  "version": 1,
+  "library": [
+    {
+      "id": "fixture-game-0001",
+      "kind": "game",
+      "title": "Fixture Study",
+      "tags": [{"name": "White", "value": "Fixture White"}, {"name": "Black", "value": "Fixture Black"}],
+      "result": "*",
+      "startFen": null,
+      "plyCount": 1,
+      "collectionId": null,
+      "source": "import",
+      "createdMs": 1735689600000,
+      "rev": 1,
+      "updatedMs": 1735689600000
+    }
+  ],
+  "moves": [
+    {
+      "id": "fixture-ply-0001",
+      "kind": "ply",
+      "gameId": "fixture-game-0001",
+      "plyIndex": 1,
+      "san": "e4",
+      "uci": "e2e4",
+      "fenAfter": "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq e3 0 1",
+      "halfmove": 0,
+      "fullmove": 1,
+      "comment": "",
+      "nag": null,
+      "variationOf": null,
+      "parentPlyIndex": null,
+      "rev": 1,
+      "updatedMs": 1735689600000
+    }
+  ],
+  "positions": [],
+  "revisions": [],
+  "vaultState": [
+    {"key": "fixture-setting", "kind": "setting", "value": "round-trip", "rev": 1, "updatedMs": 1735689600000}
+  ]
+}
