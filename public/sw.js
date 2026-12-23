@@ -1,5 +1,5 @@
 const CACHE='board-forge-shell-v1';
-const SHELL=['/','/index.html','/manifest.webmanifest','/icons/icon.svg'];
+const SHELL=['/','/index.html','/manifest.webmanifest','/icons/icon.svg','/source-audit.json'];
 self.addEventListener('install',event=>{event.waitUntil((async()=>{const cache=await caches.open(CACHE);await cache.addAll(SHELL);const response=await fetch('/index.html');const html=await response.text();const assets=[...html.matchAll(/(?:src|href)="([^"]+)"/g)].map(m=>m[1]).filter(path=>path.startsWith('/assets/')||path.startsWith('/icons/'));await cache.addAll(assets);await self.skipWaiting();})());});
 self.addEventListener('activate',event=>{event.waitUntil((async()=>{for(const key of await caches.keys())if(key!==CACHE)await caches.delete(key);await self.clients.claim();})());});
 self.addEventListener('fetch',event=>{const request=event.request,url=new URL(request.url);if(url.origin!==self.location.origin)return;if(request.mode==='navigate'){event.respondWith(caches.match('/index.html').then(hit=>hit||fetch(request)));return;}if(url.pathname.startsWith('/assets/')||url.pathname.startsWith('/icons/')||url.pathname==='/manifest.webmanifest'){event.respondWith(caches.match(request).then(hit=>hit||fetch(request).then(response=>{if(response.ok){const copy=response.clone();caches.open(CACHE).then(cache=>cache.put(request,copy));}return response;})));}});
