@@ -1,5 +1,5 @@
 <script setup>
-import { computed,ref,onMounted } from 'vue';
+import { computed,ref,onMounted,onUnmounted } from 'vue';
 import { START_FEN,parseFen,serializeFen } from './engine/fen.js';
 import { legalMoves,applyMove } from './engine/movegen.js';
 import { generateSan } from './engine/san.js';
@@ -8,7 +8,8 @@ import { materialCount } from './engine/material.js';
 import { openVault,readAll,addGameWithPlies,savePosition } from './db/repository.js';
 const position=ref(parseFen(START_FEN)),selected=ref(null),history=ref([]),moveRecords=ref([]);
 const message=ref('White to move — select a piece to see its legal destinations.');
-const db=ref(null),libraryGames=ref([]),pgnDraft=ref(''),lintErrors=ref([]),reviewGame=ref(null),reviewPlies=ref([]),currentPly=ref(0),pendingMove=ref(null),fenDraft=ref(START_FEN),positionName=ref(''),savedPositions=ref([]);
+const db=ref(null),libraryGames=ref([]),pgnDraft=ref(''),lintErrors=ref([]),reviewGame=ref(null),reviewPlies=ref([]),currentPly=ref(0),pendingMove=ref(null),fenDraft=ref(START_FEN),positionName=ref(''),savedPositions=ref([]),perftResults=ref([]),perftBusy=ref(false),perftDuration=ref(0),replayInterval=ref(1000),replayPlaying=ref(false);
+let replayTimer=null;
 const targets=computed(()=>selected.value===null?[]:legalMoves(position.value).filter(m=>m.from===selected.value).map(m=>m.to));
 const material=computed(()=>materialCount(position.value.board));
 const symbols={K:'♔',Q:'♕',R:'♖',B:'♗',N:'♘',P:'♙',k:'♚',q:'♛',r:'♜',b:'♝',n:'♞',p:'♟'};
@@ -36,7 +37,7 @@ function loadFen(){try{position.value=parseFen(fenDraft.value.trim());history.va
 async function saveNamedPosition(){if(!db.value){message.value='Local library is unavailable.';return;}try{await savePosition(db.value,{name:positionName.value,fen:fen(),note:''});positionName.value='';await loadLibrary();message.value='Position saved to Position Compass.';}catch(e){message.value=e.code||e.message;}}
 function openPosition(item){position.value=parseFen(item.fen);history.value=[];moveRecords.value=[];reviewGame.value=null;selected.value=null;message.value='Loaded saved position: '+item.name;}
 function undo(){if(reviewGame.value){message.value='Review navigation uses the move controls.';return;}const prev=history.value.pop();if(prev){position.value=parseFen(prev);moveRecords.value.pop();selected.value=null;message.value='Last move taken back.';}}
-function reset(){position.value=parseFen(START_FEN);history.value=[];moveRecords.value=[];selected.value=null;pendingMove.value=null;reviewGame.value=null;reviewPlies.value=[];currentPly.value=0;fenDraft.value=START_FEN;message.value='Initial position — White to move.';}
+function reset(){stopReplay();position.value=parseFen(START_FEN);history.value=[];moveRecords.value=[];selected.value=null;pendingMove.value=null;reviewGame.value=null;reviewPlies.value=[];currentPly.value=0;fenDraft.value=START_FEN;message.value='Initial position — White to move.';}
 function fen(){return serializeFen(position.value);}
 async function copyFen(){try{await navigator.clipboard.writeText(fen());message.value='FEN copied.';}catch{message.value='Clipboard unavailable; select the FEN field to copy it.';}}
 async function saveCurrentGame(){
@@ -52,11 +53,16 @@ async function importPgn(){
  await loadLibrary();message.value=imported+' valid game(s) imported. '+lintErrors.value.length+' lint finding(s) require review.';
 }
 async function openGame(game){
- const all=await readAll(db.value,'moves');reviewGame.value=game;reviewPlies.value=all.filter(x=>x.gameId===game.id).sort((a,b)=>a.plyIndex-b.plyIndex);currentPly.value=reviewPlies.value.length;
+ stopReplay();const all=await readAll(db.value,'moves');reviewGame.value=game;reviewPlies.value=all.filter(x=>x.gameId===game.id).sort((a,b)=>a.plyIndex-b.plyIndex);currentPly.value=reviewPlies.value.length;
  position.value=parseFen(currentPly.value?reviewPlies.value[currentPly.value-1].fenAfter:(game.startFen||START_FEN));selected.value=null;history.value=[];moveRecords.value=[];
  message.value='Reviewing '+game.title+' — ply '+currentPly.value+'.';
 }
-function jumpToPly(index){if(!reviewGame.value)return;currentPly.value=Math.max(0,Math.min(reviewPlies.value.length,index));position.value=parseFen(currentPly.value?reviewPlies.value[currentPly.value-1].fenAfter:(reviewGame.value.startFen||START_FEN));selected.value=null;}
+function jumpToPly(index){if(!reviewGame.value)return;currentPly.value=Math.max(0,Math.min(reviewPlies.value.length,index));position.value=parseFen(currentPly.value?reviewPlies.value[currentPly.value-1].fenAfter:(reviewGame.value.startFen||START_FEN));selected.value=null;if(currentPly.value>=reviewPlies.value.length)stopReplay();}
+function stopReplay(){if(replayTimer){clearInterval(replayTimer);replayTimer=null;}replayPlaying.value=false;}
+function toggleReplay(){if(replayPlaying.value){stopReplay();return;}if(!reviewGame.value||!reviewPlies.value.length)return;if(currentPly.value>=reviewPlies.value.length)jumpToPly(0);replayPlaying.value=true;replayTimer=setInterval(()=>jumpToPly(currentPly.value+1),replayInterval.value);}
+function setReplayInterval(value){replayInterval.value=Number(value);if(replayPlaying.value){stopReplay();toggleReplay();}}
+function runPerft(){if(perftBusy.value)return;perftBusy.value=true;perftResults.value=[];perftDuration.value=0;let worker;try{worker=new Worker(new URL('./engine/perft.worker.js',import.meta.url),{type:'module'});worker.onmessage=event=>{if(event.data.type==='result')perftResults.value.push(event.data);if(event.data.type==='done'){perftDuration.value=event.data.elapsedMs;perftBusy.value=false;worker.terminate();message.value='Perft self-test finished: '+perftResults.value.filter(x=>x.passed).length+'/'+perftResults.value.length+' reference checks passed.';}};worker.onerror=error=>{perftBusy.value=false;worker.terminate();message.value='Perft worker failed: '+error.message;};worker.postMessage({maxDepth:4});}catch(e){perftBusy.value=false;message.value='Perft self-test unavailable: '+e.message;}}
+onUnmounted(stopReplay);
 </script>
 <template>
  <div class="shell">
@@ -81,10 +87,12 @@ function jumpToPly(index){if(!reviewGame.value)return;currentPly.value=Math.max(
      <h3>Game review · {{reviewGame.title}}</h3>
      <div class="actions"><button @click="jumpToPly(0)">First</button><button @click="jumpToPly(currentPly-1)">Previous</button><button @click="jumpToPly(currentPly+1)">Next</button><button @click="jumpToPly(reviewPlies.length)">Last</button></div>
      <p>Ply {{currentPly}} / {{reviewPlies.length}}</p>
+     <div class="actions"><button @click="toggleReplay">{{replayPlaying?'Pause replay':'Replay loop'}}</button><input type="range" min="250" max="4000" step="250" :value="replayInterval" @input="setReplayInterval($event.target.value)"/><small>{{replayInterval}} ms / ply</small></div>
      <div class="moves"><button v-for="ply in reviewPlies" :key="ply.id" class="move-link" @click="jumpToPly(ply.plyIndex)">{{ply.plyIndex}}. {{ply.san}}</button></div>
     </div>
     <h3>Material count</h3><p>White {{material.w}} · Black {{material.b}}</p>
     <small>Material count only — not an engine evaluation.</small>
+    <h3>Perft self-test</h3><p>Published legal-move reference counts — not an engine benchmark.</p><div class="actions"><button @click="runPerft" :disabled="perftBusy">{{perftBusy?'Running…':'Run depth 1–4 self-test'}}</button></div><p v-if="perftResults.length">{{perftResults.filter(x=>x.passed).length}} / {{perftResults.length}} passed · {{Math.round(perftDuration)}} ms total</p><div v-for="result in perftResults" :key="result.name+result.depth" class="perft-row"><span>{{result.name}} · d{{result.depth}}</span><strong>{{result.actual.toLocaleString()}} / {{result.expected.toLocaleString()}} {{result.passed?'PASS':'FAIL'}}</strong></div>
     <h3>Position FEN</h3><input class="tool" style="width:100%" :value="fen()" readonly aria-label="Current FEN" />
     <div v-if="pendingMove" class="promotion-picker"><strong>Promote pawn</strong><button v-for="piece in ['q','r','b','n']" :key="piece" @click="choosePromotion(piece)">{{piece.toUpperCase()}}</button><button @click="pendingMove=null">Cancel</button></div>
     <h3>Load FEN</h3><textarea v-model="fenDraft" class="pgn-input" rows="2" aria-label="FEN input"></textarea><div class="actions"><button @click="loadFen">Load position</button></div>
