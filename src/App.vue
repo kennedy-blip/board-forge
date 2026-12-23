@@ -1,6 +1,7 @@
 <script setup>
 import { computed,ref,onMounted,onUnmounted,nextTick } from 'vue';
 import { START_FEN,parseFen,serializeFen } from './engine/fen.js';
+import BoardCanvas from './components/BoardCanvas.vue';
 import { legalMoves,applyMove } from './engine/movegen.js';
 import { generateSan } from './engine/san.js';
 import { parsePgn } from './engine/pgn.js';
@@ -22,6 +23,7 @@ function applyBoardMove(move){
  moveRecords.value.push({san,uci:String.fromCharCode(97+move.from%8)+(Math.floor(move.from/8)+1)+String.fromCharCode(97+move.to%8)+(Math.floor(move.to/8)+1)+(move.promotion||''),fenAfter,halfmove:next.halfmove,fullmove:next.fullmove});
  position.value=next;selected.value=null;pendingMove.value=null;message.value=(position.value.side==='w'?'White':'Black')+' to move.';
 }
+function handleDrag(move){if(reviewGame.value)return;selected.value=move.from;clickSquare(move.to);}
 function clickSquare(i){
  if(reviewGame.value){message.value='Game review is read-only. Start a new board to explore moves.';return;}
  const piece=position.value.board[i];
@@ -73,11 +75,7 @@ onUnmounted(()=>{stopReplay();window.removeEventListener('keydown',handleKeyboar
   <header class="topbar"><div class="brand">BOARD<span>·</span>FORGE</div><div class="status">OFFLINE CHESS STUDY STUDIO · v1.0.0</div></header>
   <main class="work">
    <section class="board-wrap" aria-label="Chess board">
-    <div class="board" role="grid" aria-label="Chess board">
-     <button v-for="square in boardSquares" :key="square" class="square" :class="[ ((square%8+Math.floor(square/8))%2===0?'dark':'light'),{selected:selected===square,target:targets.includes(square)}]" :aria-label="String.fromCharCode(97+square%8)+(Math.floor(square/8)+1)" @click="clickSquare(square)">
-      <span class="piece">{{symbols[position.board[square]]||''}}</span>
-     </button>
-    </div>
+    <BoardCanvas :position="position" :selected="selected" :targets="targets" :flipped="flipped" @square="clickSquare" @drag="handleDrag" />
    </section>
    <aside class="side">
     <h1>Chess study surface</h1><p>{{message}}</p>
