@@ -20,7 +20,7 @@ let replayTimer=null;
 const targets=computed(()=>!showLegalDots.value||selected.value===null?[]:legalMoves(position.value).filter(m=>m.from===selected.value).map(m=>m.to));
 const boardSquares=computed(()=>Array.from({length:64},(_,i)=>flipped.value?Math.floor(i/8)*8+(7-i%8):(7-Math.floor(i/8))*8+i%8));
 const material=computed(()=>materialCount(position.value.board));
-const ledgerRows=computed(()=>reviewGame.value?materialLedger([reviewGame.value.startFen||START_FEN,...reviewPlies.value.map(p=>p.fenAfter)]):materialLedger([...history.value,serializeFen(position.value)]));
+const ledgerRows=computed(()=>reviewGame.value?materialLedger([reviewGame.value.startFen||START_FEN,...reviewPlies.value.filter(p=>!p.variationOf).sort((a,b)=>a.plyIndex-b.plyIndex).map(p=>p.fenAfter)]):materialLedger([...history.value,serializeFen(position.value)]));
 const currentDrillPrompt=computed(()=>drillSession.value?.prompts[drillIndex.value]||null);
 const drillSquares=computed(()=>{const p=currentDrillPrompt.value;if(!p)return[];if(drillSession.value.mode==='square')return[squareToIndex(p.from)];if(drillSession.value.mode==='colour')return[squareToIndex(p.square)];return[squareToIndex(p.from),squareToIndex(p.to)];});
 const symbols={K:'♔',Q:'♕',R:'♖',B:'♗',N:'♘',P:'♙',k:'♚',q:'♛',r:'♜',b:'♝',n:'♞',p:'♟'};
