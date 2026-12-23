@@ -2,12 +2,12 @@ import { STORE_NAMES } from '../db/schema.js';
 import { readBackupZip } from './zip-read.js';
 function requestResult(request){return new Promise((resolve,reject)=>{request.onsuccess=()=>resolve(request.result);request.onerror=()=>reject(request.error);});}
 function done(tx){return new Promise((resolve,reject)=>{tx.oncomplete=resolve;tx.onabort=()=>reject(tx.error||new Error('Restore transaction aborted'));tx.onerror=()=>reject(tx.error||new Error('Restore transaction failed'));});}
-export function previewBackup(bytes){const backup=readBackupZip(bytes);return {backup,counts:backup.manifest.counts,exportedAtUtc:backup.manifest.exportedAtUtc};}
+export async function previewBackup(bytes){const backup=await readBackupZip(bytes);return {backup,counts:backup.manifest.counts,exportedAtUtc:backup.manifest.exportedAtUtc};}
 export async function applyBackup(db,backup,mode='merge'){
  if(!['merge','replace'].includes(mode))throw new TypeError('Restore mode must be merge or replace.');
  const incoming={library:backup.library,moves:backup.moves,positions:backup.positions,revisions:[],vaultState:backup.settings};
  const tx=db.transaction(STORE_NAMES,'readwrite'),finished=done(tx);
- const current={};for(const name of STORE_NAMES)current[name]=await requestResult(tx.objectStore(name).getAll());
+ const names=STORE_NAMES.map(name=>requestResult(tx.objectStore(name).getAll()));const values=await Promise.all(names),current=Object.fromEntries(STORE_NAMES.map((name,index)=>[name,values[index]]));
  for(const name of STORE_NAMES){
   const store=tx.objectStore(name),records=incoming[name]||[];
   if(mode==='replace'){store.clear();for(const record of records)store.put(record);continue;}
