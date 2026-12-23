@@ -53,6 +53,7 @@ function clickSquare(i){
 }
 function choosePromotion(piece){if(!pendingMove.value)return;const move=legalMoves(position.value).find(m=>m.from===pendingMove.value.from&&m.to===pendingMove.value.to&&m.promotion===piece);if(move)applyBoardMove(move);}
 function loadFen(){try{position.value=parseFen(fenDraft.value.trim());history.value=[];moveRecords.value=[];reviewGame.value=null;selected.value=null;message.value='FEN loaded. Structural validity does not prove reachability.';}catch(e){message.value=(e.code||'FEN_INVALID')+': '+e.message;}}
+async function exportBoard(format){try{const blob=format==='svg'?boardRef.value.toSvg():await boardRef.value.toPng();downloadBytes(blob,'board-forge-position.'+format,blob.type);}catch(e){message.value='Board export failed: '+e.message;}}
 function downloadBytes(bytes,name,mime){const blob=new Blob([bytes],{type:mime}),url=URL.createObjectURL(blob),link=document.createElement('a');link.href=url;link.download=name;document.body.append(link);link.click();link.remove();URL.revokeObjectURL(url);}
 async function exportBackup(){try{const exported=await createBackup(db.value);let bytes=exported.bytes,name='board-forge-backup.zip';if(backupPassphrase.value){bytes=await encryptBackupBytes(bytes,backupPassphrase.value);name='board-forge-backup.bfbackup.enc';}downloadBytes(bytes,name,'application/octet-stream');backupStatus.value='Backup exported with '+Object.values(exported.manifest.counts).reduce((a,b)=>a+b,0)+' records.';backupPassphrase.value='';}catch(e){backupStatus.value='Backup export failed: '+e.message;}}
 function chooseBackup(event){restoreFile.value=event.target.files?.[0]||null;pendingRestore.value=null;backupStatus.value='';}
@@ -117,7 +118,7 @@ onUnmounted(()=>{stopReplay();window.removeEventListener('keydown',handleKeyboar
   <ApkHub v-if="showApkHub" />
   <main v-else class="work" :class="['assist-'+assistPreset,{'preview-mobile':frameMode==='mobile','preview-landscape':frameOrientation==='landscape'}]">
    <section class="board-wrap" aria-label="Chess board">
-    <BoardCanvas :position="position" :selected="selected" :targets="targets" :drill-squares="drillSquares" :flipped="flipped" @square="clickSquare" @drag="handleDrag" />
+    <BoardCanvas ref="boardRef" :position="position" :selected="selected" :targets="targets" :drill-squares="drillSquares" :flipped="flipped" @square="clickSquare" @drag="handleDrag" />
    </section>
    <aside class="side">
     <h1>Chess study surface</h1><p role="status" aria-live="polite" aria-atomic="true">{{message}}</p>
@@ -125,7 +126,7 @@ onUnmounted(()=>{stopReplay();window.removeEventListener('keydown',handleKeyboar
      <button @click="undo" :disabled="!history.length||!!reviewGame">Take back</button>
      <button @click="reset">Start a board</button>
      <button @click="saveCurrentGame" :disabled="!moveRecords.length||!!reviewGame">Save game</button>
-     <button @click="copyFen">Copy FEN</button><button @click="flipped=!flipped">Flip board</button><button @click="showLegalDots=!showLegalDots">{{showLegalDots?'Hide':'Show'}} legal dots</button>
+     <button @click="copyFen">Copy FEN</button><button @click="exportBoard('png')">Export PNG</button><button @click="exportBoard('svg')">Export SVG</button><button @click="flipped=!flipped">Flip board</button><button @click="showLegalDots=!showLegalDots">{{showLegalDots?'Hide':'Show'}} legal dots</button>
     </div>
     <div v-if="reviewGame" class="panel-block">
      <h3>Game review · {{reviewGame.title}}</h3><div class="game-meta"><span v-for="tag in reviewGame.tags" :key="tag.name"><b>{{tag.name}}:</b> {{tag.value}}</span></div>
