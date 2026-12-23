@@ -4,12 +4,12 @@ import { START_FEN,parseFen,serializeFen } from './engine/fen.js';
 import BoardCanvas from './components/BoardCanvas.vue';
 import { legalMoves,applyMove } from './engine/movegen.js';
 import { generateSan } from './engine/san.js';
-import { parsePgn } from './engine/pgn.js';
+import { parsePgn,serializePgn } from './engine/pgn.js';
 import { materialCount } from './engine/material.js';
-import { openVault,readAll,addGameWithPlies,savePosition } from './db/repository.js';
+import { openVault,readAll,addGameWithPlies,savePosition,saveAnnotation } from './db/repository.js';
 const position=ref(parseFen(START_FEN)),selected=ref(null),history=ref([]),moveRecords=ref([]);
 const message=ref('White to move — select a piece to see its legal destinations.');
-const db=ref(null),libraryGames=ref([]),pgnDraft=ref(''),lintErrors=ref([]),reviewGame=ref(null),reviewPlies=ref([]),currentPly=ref(0),pendingMove=ref(null),fenDraft=ref(START_FEN),positionName=ref(''),savedPositions=ref([]),perftResults=ref([]),perftBusy=ref(false),perftDuration=ref(0),replayInterval=ref(1000),replayPlaying=ref(false),flipped=ref(false),showLegalDots=ref(true),cursorSquare=ref(0);
+const db=ref(null),libraryGames=ref([]),pgnDraft=ref(''),lintErrors=ref([]),reviewGame=ref(null),reviewPlies=ref([]),currentPly=ref(0),pendingMove=ref(null),fenDraft=ref(START_FEN),positionName=ref(''),savedPositions=ref([]),perftResults=ref([]),perftBusy=ref(false),perftDuration=ref(0),replayInterval=ref(1000),replayPlaying=ref(false),flipped=ref(false),showLegalDots=ref(true),cursorSquare=ref(0),annotationDraft=ref(''),annotationNag=ref('');
 let replayTimer=null;
 const targets=computed(()=>!showLegalDots.value||selected.value===null?[]:legalMoves(position.value).filter(m=>m.from===selected.value).map(m=>m.to));
 const boardSquares=computed(()=>Array.from({length:64},(_,i)=>flipped.value?Math.floor(i/8)*8+(7-i%8):(7-Math.floor(i/8))*8+i%8));
@@ -48,6 +48,7 @@ async function saveCurrentGame(){
  if(!moveRecords.value.length){message.value='Make at least one move before saving this study.';return;}
  try{await addGameWithPlies(db.value,{title:'Live board study',tags:[{name:'Event',value:'Live Board Study'},{name:'White',value:'White'},{name:'Black',value:'Black'}],result:'*',source:'custom',plies:moveRecords.value});await loadLibrary();message.value='Game saved to your local library.';}catch(e){message.value='Save failed: '+e.message;}
 }
+async function handlePgnFile(event){const file=event.target.files?.[0];if(!file)return;if(file.size>10*1024*1024){message.value='PGN_FILE_LIMIT: import files are limited to 10 MiB.';event.target.value='';return;}pgnDraft.value=await file.text();message.value='Loaded '+file.name+' for PGN lint review.';}
 async function importPgn(){
  if(!db.value){message.value='Local library is unavailable.';return;}
  const parsed=parsePgn(pgnDraft.value);lintErrors.value=parsed.errors;
@@ -56,11 +57,13 @@ async function importPgn(){
  await loadLibrary();message.value=imported+' valid game(s) imported. '+lintErrors.value.length+' lint finding(s) require review.';
 }
 async function openGame(game){
- stopReplay();const all=await readAll(db.value,'moves');reviewGame.value=game;reviewPlies.value=all.filter(x=>x.gameId===game.id).sort((a,b)=>a.plyIndex-b.plyIndex);currentPly.value=reviewPlies.value.length;
+ stopReplay();const all=await readAll(db.value,'moves');reviewGame.value=game;reviewPlies.value=all.filter(x=>x.gameId===game.id).sort((a,b)=>a.plyIndex-b.plyIndex);currentPly.value=reviewPlies.value.length;annotationDraft.value=reviewPlies.value.at(-1)?.comment||'';annotationNag.value=reviewPlies.value.at(-1)?.nag??'';
  position.value=parseFen(currentPly.value?reviewPlies.value[currentPly.value-1].fenAfter:(game.startFen||START_FEN));selected.value=null;history.value=[];moveRecords.value=[];
  message.value='Reviewing '+game.title+' — ply '+currentPly.value+'.';
 }
-function jumpToPly(index){if(!reviewGame.value)return;currentPly.value=Math.max(0,Math.min(reviewPlies.value.length,index));position.value=parseFen(currentPly.value?reviewPlies.value[currentPly.value-1].fenAfter:(reviewGame.value.startFen||START_FEN));selected.value=null;if(currentPly.value>=reviewPlies.value.length)stopReplay();}
+function jumpToPly(index){if(!reviewGame.value)return;currentPly.value=Math.max(0,Math.min(reviewPlies.value.length,index));position.value=parseFen(currentPly.value?reviewPlies.value[currentPly.value-1].fenAfter:(reviewGame.value.startFen||START_FEN));const ply=currentPly.value?reviewPlies.value[currentPly.value-1]:null;annotationDraft.value=ply?.comment||'';annotationNag.value=ply?.nag??'';selected.value=null;if(currentPly.value>=reviewPlies.value.length)stopReplay();}
+async function saveCurrentAnnotation(){const ply=currentPly.value?reviewPlies.value[currentPly.value-1]:null;if(!ply||!db.value)return;try{const updated=await saveAnnotation(db.value,ply.id,{comment:annotationDraft.value,nag:annotationNag.value===''?null:Number(annotationNag.value)});Object.assign(ply,updated);message.value='Annotation saved locally.';}catch(e){message.value='Annotation save failed: '+e.message;}}
+async function exportLibraryPgn(){if(!db.value||!libraryGames.value.length){message.value='There are no games to export.';return;}const moves=await readAll(db.value,'moves');const output=libraryGames.value.map(game=>serializePgn({...game,plies:moves.filter(p=>p.gameId===game.id).sort((a,b)=>a.plyIndex-b.plyIndex)})).join('\n\n');const blob=new Blob([output],{type:'application/x-chess-pgn;charset=utf-8'}),url=URL.createObjectURL(blob),link=document.createElement('a');link.href=url;link.download='board-forge-library.pgn';document.body.append(link);link.click();link.remove();URL.revokeObjectURL(url);message.value='PGN library export created.';}
 function stopReplay(){if(replayTimer){clearInterval(replayTimer);replayTimer=null;}replayPlaying.value=false;}
 function toggleReplay(){if(replayPlaying.value){stopReplay();return;}if(!reviewGame.value||!reviewPlies.value.length)return;if(currentPly.value>=reviewPlies.value.length)jumpToPly(0);replayPlaying.value=true;replayTimer=setInterval(()=>jumpToPly(currentPly.value+1),replayInterval.value);}
 function setReplayInterval(value){replayInterval.value=Number(value);if(replayPlaying.value){stopReplay();toggleReplay();}}
@@ -91,6 +94,7 @@ onUnmounted(()=>{stopReplay();window.removeEventListener('keydown',handleKeyboar
      <p>Ply {{currentPly}} / {{reviewPlies.length}}</p>
      <div class="actions"><button @click="toggleReplay">{{replayPlaying?'Pause replay':'Replay loop'}}</button><input type="range" min="250" max="4000" step="250" :value="replayInterval" @input="setReplayInterval($event.target.value)"/><small>{{replayInterval}} ms / ply</small></div>
      <div class="moves"><button v-for="ply in reviewPlies" :key="ply.id" class="move-link" @click="jumpToPly(ply.plyIndex)">{{ply.plyIndex}}. {{ply.san}}</button></div>
+     <h4>Move annotation</h4><textarea v-model="annotationDraft" class="pgn-input" rows="2" maxlength="5000" placeholder="Comment on this ply"></textarea><div class="actions"><select v-model="annotationNag" class="tool"><option value="">No NAG</option><option value="1">! Good</option><option value="2">? Poor</option><option value="3">!! Excellent</option><option value="4">?? Blunder</option><option value="5">!? Interesting</option><option value="6">?! Dubious</option></select><button @click="saveCurrentAnnotation" :disabled="!currentPly">Save annotation</button></div>
     </div>
     <details class="accessible-panel"><summary>Accessible keyboard board</summary><div class="accessible-grid" role="grid"><button v-for="square in boardSquares" :key="square" :data-accessible-square="square" :tabindex="cursorSquare===square?0:-1" :aria-label="String.fromCharCode(97+square%8)+(Math.floor(square/8)+1)+(position.board[square]?', '+position.board[square] : ', empty square')" @focus="cursorSquare=square" @keydown="accessibleKey($event,square)" @click="clickSquare(square)">{{symbols[position.board[square]]||'·'}}</button></div><small>Arrow keys move the cursor. Enter selects or moves a piece.</small></details>
     <h3>Material count</h3><p>White {{material.w}} · Black {{material.b}}</p>
@@ -100,11 +104,11 @@ onUnmounted(()=>{stopReplay();window.removeEventListener('keydown',handleKeyboar
     <div v-if="pendingMove" class="promotion-picker"><strong>Promote pawn</strong><button v-for="piece in ['q','r','b','n']" :key="piece" @click="choosePromotion(piece)">{{piece.toUpperCase()}}</button><button @click="pendingMove=null">Cancel</button></div>
     <h3>Load FEN</h3><textarea v-model="fenDraft" class="pgn-input" rows="2" aria-label="FEN input"></textarea><div class="actions"><button @click="loadFen">Load position</button></div>
     <h3>Position Compass</h3><div class="actions"><input v-model="positionName" class="tool" placeholder="Position name" maxlength="120"/><button @click="saveNamedPosition" :disabled="!positionName.trim()">Save position</button></div><div v-for="item in savedPositions" :key="item.id" class="game-row"><strong>{{item.name}}</strong><button @click="openPosition(item)">Load</button></div>
-    <h3>PGN import</h3>
+    <h3>PGN import</h3><input type="file" accept=".pgn,text/plain,application/x-chess-pgn" @change="handlePgnFile" aria-label="Choose PGN file"/>
     <textarea v-model="pgnDraft" class="pgn-input" rows="5" placeholder="Paste one or more PGN games here"></textarea>
     <div class="actions"><button @click="importPgn" :disabled="!pgnDraft.trim()">Lint and import valid games</button></div>
     <div v-if="lintErrors.length" class="lint-list"><strong>{{lintErrors.length}} lint finding(s)</strong><p v-for="(error,i) in lintErrors" :key="i">{{error.code}} · game {{error.gameIndex+1}} · {{error.text}}</p></div>
-    <h3>Local library · {{libraryGames.length}} games</h3>
+    <h3>Local library · {{libraryGames.length}} games</h3><div class="actions"><button @click="exportLibraryPgn" :disabled="!libraryGames.length">Export library PGN</button></div>
     <div v-if="!libraryGames.length" class="empty">No games stored yet. Import a PGN or save a live board.</div>
     <div v-for="game in libraryGames" :key="game.id" class="game-row"><div><strong>{{game.title}}</strong><small>{{game.result}} · {{game.plyCount}} plies</small></div><button @click="openGame(game)">Review</button></div>
     <p>This is a study tool, not a chess engine. No evaluation, computer opponent, or online play is included.</p>
