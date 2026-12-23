@@ -2,6 +2,7 @@ import { DB_NAME,DB_VERSION,STORE_NAMES } from './schema.js';
 import { migrate,verifySchema } from './migrations.js';
 import { parseFen } from '../engine/fen.js';
 import { playUci } from '../engine/movegen.js';
+import { resolveRecordConflict } from '../sync/conflicts.js';
 const LIMITS={title:200,tagName:64,tagValue:500,comment:5000,positionName:120,linePlies:400,gamesPerImport:5000,pliesPerGame:2000,collectionName:100};
 const now=()=>Date.now(),uuid=()=>crypto.randomUUID();
 const requestResult=req=>new Promise((resolve,reject)=>{req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);});
@@ -61,7 +62,7 @@ export async function deleteGame(db,gameId,{syncEnabled=false}={}){
  if(!game){tx.abort();await done.catch(()=>{});return false;}
  library.delete(gameId);for(const ply of plies)moves.delete(ply.id);
  writeRevision(tx,'library',gameId,'delete',{id:gameId});for(const ply of plies)writeRevision(tx,'moves',ply.id,'delete',{id:ply.id});
- if(syncEnabled){queueRecord(tx,'library',{id:gameId,kind:'game',deleted:true});for(const ply of plies)queueRecord(tx,'moves',{id:ply.id,kind:'ply',deleted:true});}
+ if(syncEnabled){queueRecord(tx,'library',{id:gameId,kind:'game',deleted:true,rev:(game.rev||0)+1,updatedMs:now()});for(const ply of plies)queueRecord(tx,'moves',{id:ply.id,kind:'ply',deleted:true,rev:(ply.rev||0)+1,updatedMs:now()});}
  await done;return true;
 }
 export async function saveAnnotation(db,plyId,{comment,nag},{syncEnabled=false}={}){
@@ -108,4 +109,31 @@ export async function updateGameTags(db,gameId,tags){
  const tx=db.transaction(['library','revisions','vaultState'],'readwrite'),done=transactionDone(tx),store=tx.objectStore('library'),req=store.get(gameId);
  const game=await requestResult(req);if(!game||game.kind!=='game'){tx.abort();await done.catch(()=>{});throw new Error('GAME_NOT_FOUND');}
  game.tags=tags;game.title=titleFrom(tags,game.title);game.rev+=1;game.updatedMs=now();store.put(game);writeRevision(tx,'library',gameId,'upsert',game);await done;return game;
+}
+
+export async function listSyncQueue(db){
+ return (await readAll(db,'vaultState')).filter(item=>item.kind==='queue').sort((a,b)=>a.nextAttemptAtMs-b.nextAttemptAtMs);
+}
+export async function removeSyncQueueEntries(db,keys){
+ if(!keys.length)return;const tx=db.transaction('vaultState','readwrite'),done=transactionDone(tx),store=tx.objectStore('vaultState');for(const key of keys)store.delete(key);await done;
+}
+export async function updateSyncQueueEntry(db,entry,patch){
+ const tx=db.transaction('vaultState','readwrite'),done=transactionDone(tx);tx.objectStore('vaultState').put({...entry,...patch,updatedMs:now()});await done;
+}
+export async function getSyncCursor(db,resource,workspaceId){
+ const tx=db.transaction('vaultState','readonly'),done=transactionDone(tx),record=await requestResult(tx.objectStore('vaultState').get('cursor:'+resource+':'+workspaceId));await done;return record?.value||0;
+}
+export async function setSyncCursor(db,resource,workspaceId,value){
+ const tx=db.transaction('vaultState','readwrite'),done=transactionDone(tx);tx.objectStore('vaultState').put({key:'cursor:'+resource+':'+workspaceId,kind:'setting',value,rev:1,updatedMs:now()});await done;
+}
+export async function applyRemoteRecord(db,resource,remote){
+ const storeName=resource==='library'?'library':resource==='moves'?'moves':'positions';
+ if(!['library','moves','positions'].includes(resource))throw new Error('SYNC_RESOURCE_INVALID');
+ const tx=db.transaction([storeName,'revisions','vaultState'],'readwrite'),done=transactionDone(tx),store=tx.objectStore(storeName),req=store.get(remote.id);
+ const local=await requestResult(req),decision=resolveRecordConflict(local,remote);
+ if(decision.winner==='remote'){
+  if(remote.deleted)store.delete(remote.id);else store.put(remote);
+  writeRevision(tx,resource,remote.id,remote.deleted?'delete':'upsert',remote);
+ }
+ await done;return decision;
 }
