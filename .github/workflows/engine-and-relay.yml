@@ -6,7 +6,7 @@ on:
     branches: [main]
   workflow_dispatch:
 permissions:
-  contents: read
+  contents: write
 jobs:
   engine-and-relay:
     runs-on: ubuntu-latest
@@ -30,6 +30,20 @@ jobs:
         run: |
           npm ci
           npm run parity
+      - name: Generate and commit Go dependency checksums
+        run: |
+          if [ -f relay-go/go.mod ]; then
+            cd relay-go
+            go mod tidy
+            cd ..
+            git add relay-go/go.sum
+            if ! git diff --cached --quiet; then
+              git config user.name "github-actions[bot]"
+              git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+              git commit -m "build: commit Go relay dependency checksums"
+              git push
+            fi
+          fi
       - name: Run relay contract tests when the relay phase exists
         run: |
           if [ -f relay-go/go.mod ]; then
