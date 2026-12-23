@@ -20,7 +20,7 @@ type Store struct { db *sql.DB }
 func NewStore(dsn string) (*Store, error) {
 	db, err := sql.Open("sqlite", dsn)
 	if err != nil { return nil, err }
-	db.SetMaxOpenConns(8)
+	db.SetMaxOpenConns(1)
 	if _, err = db.Exec("PRAGMA journal_mode=WAL"); err != nil { db.Close(); return nil, err }
 	if _, err = db.Exec("PRAGMA busy_timeout=5000"); err != nil { db.Close(); return nil, err }
 	if _, err = db.Exec("PRAGMA foreign_keys=ON"); err != nil { db.Close(); return nil, err }
