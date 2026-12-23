@@ -84,7 +84,7 @@ onUnmounted(()=>{stopReplay();window.removeEventListener('keydown',handleKeyboar
 </script>
 <template>
  <div class="shell">
-  <svg class="svg-defs" aria-hidden="true"><filter id="chrome-grain"><feTurbulence type="fractalNoise" baseFrequency=".8" numOctaves="3" stitchTiles="stitch"/><feColorMatrix type="saturate" values="0"/><feComponentTransfer><feFuncA type="linear" slope=".035"/></feComponentTransfer></filter></svg>
+  <svg class="svg-defs" aria-hidden="true"><filter id="chrome-grain"><feTurbulence type="fractalNoise" baseFrequency=".8" numOctaves="3" stitchTiles="stitch"/><feColorMatrix type="saturate" values="0"/><feComponentTransfer><feFuncA type="linear" slope="1"/></feComponentTransfer></filter></svg>
   <UnderlayCanvas :reduce-effects="reduceEffects" :eco-glass="theme==='eco-glass'" @state="hardwareState=$event" />
   <header class="topbar"><div class="brand">BOARD<span>·</span>FORGE</div><div class="status">OFFLINE CHESS STUDY STUDIO · v1.0.0 · {{hardwareState}} · <a href="#/get-app">Get App</a></div></header>
   <ApkHub v-if="showApkHub" />
