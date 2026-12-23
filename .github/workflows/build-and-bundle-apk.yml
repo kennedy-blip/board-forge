@@ -27,7 +27,14 @@ jobs:
             git config user.name "github-actions[bot]"
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
             git commit -m "build: commit npm dependency lockfile"
-              if [ "$GITHUB_EVENT_NAME" = "push" ]; then git push; fi
+              if [ "$GITHUB_EVENT_NAME" = "push" ]; then
+                for attempt in 1 2 3; do
+                  git fetch origin "$GITHUB_REF_NAME"
+                  git rebase "origin/$GITHUB_REF_NAME"
+                  if git push origin "HEAD:$GITHUB_REF_NAME"; then break; fi
+                  sleep 2
+                done
+              fi
           fi
       - run: npm ci
       - run: npm run check:ts
