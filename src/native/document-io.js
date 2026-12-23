@@ -3,7 +3,7 @@ const DocumentIO=registerPlugin('DocumentIO');
 export const isNativeDocumentIO=()=>Capacitor.isNativePlatform();
 function decodeBase64(value){const binary=atob(value);return Uint8Array.from(binary,char=>char.charCodeAt(0));}
 function encodeBase64(bytes){let binary='';for(let i=0;i<bytes.length;i+=0x8000)binary+=String.fromCharCode(...bytes.subarray(i,i+0x8000));return btoa(binary);}
-export async function pickNativeImport({asText=false}={}){
+export async function pickNativeImport({asText=false,withMetadata=false}={}){
  const picked=await DocumentIO.pickImport();
  try{
   const decoder=new TextDecoder(),parts=[],total=picked.size;
@@ -14,8 +14,8 @@ export async function pickNativeImport({asText=false}={}){
    if(asText)text+=decoder.decode(bytes,{stream:offset+bytes.length<total});else parts.push(bytes);
    offset+=bytes.length;
   }
-  if(asText)return text+decoder.decode();
-  const result=new Uint8Array(total);let cursor=0;for(const part of parts){result.set(part,cursor);cursor+=part.length;}return result;
+  const value=asText?text+decoder.decode():(()=>{const result=new Uint8Array(total);let cursor=0;for(const part of parts){result.set(part,cursor);cursor+=part.length;}return result;})();
+  return withMetadata?{data:value,name:picked.name||'import.dat',size:total}:value;
  }finally{await DocumentIO.discardImport({id:picked.id});}
 }
 export async function saveBlob(blob,filename){
