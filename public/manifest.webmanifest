@@ -1,0 +1,13 @@
+{
+  "name": "BOARD-FORGE Chess Study Studio",
+  "short_name": "BOARD-FORGE",
+  "description": "Offline-first chess study and PGN library.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#080d13",
+  "theme_color": "#080d13",
+  "icons": [
+    { "src": "/icons/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+  ]
+}
