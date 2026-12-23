@@ -8,7 +8,7 @@ function squareAt(event){const rect=canvas.value.getBoundingClientRect(),col=Mat
 function draw(){
  if(!canvas.value)return;const el=canvas.value,rect=el.getBoundingClientRect();if(!rect.width)return;
  const ratio=window.devicePixelRatio||1;el.width=Math.round(rect.width*ratio);el.height=Math.round(rect.width*ratio);
- const ctx=el.getContext('2d');ctx.setTransform(ratio,0,0,ratio,0,0);const cell=rect.width/8;
+ const ctx=el.getContext('2d');if(!ctx)return;ctx.setTransform(ratio,0,0,ratio,0,0);const cell=rect.width/8;
  for(let row=0;row<8;row++)for(let col=0;col<8;col++){
   const sq=props.flipped?row*8+(7-col):(7-row)*8+col,x=col*cell,y=row*cell,light=(sq%8+Math.floor(sq/8))%2===1;
   ctx.fillStyle=light?'#dce8df':'#668477';ctx.fillRect(x,y,cell,cell);
@@ -22,8 +22,8 @@ function draw(){
 function click(event){if(suppressClick){suppressClick=false;return;}emit('square',squareAt(event));}
 function pointerDown(event){const sq=squareAt(event);if(props.position.board[sq])pointerStart=sq;}
 function pointerUp(event){if(pointerStart===null)return;const end=squareAt(event),start=pointerStart;pointerStart=null;if(start!==end){suppressClick=true;emit('drag',{from:start,to:end});}}
-onMounted(()=>{observer=new ResizeObserver(draw);observer.observe(canvas.value);draw();});
-onUnmounted(()=>observer?.disconnect());
+onMounted(()=>{if('ResizeObserver' in window){observer=new ResizeObserver(draw);observer.observe(canvas.value);}else{window.addEventListener('resize',draw);}draw();});
+onUnmounted(()=>{observer?.disconnect();window.removeEventListener('resize',draw);});
 watch(()=>[props.position,props.selected,props.targets,props.flipped],draw,{deep:true});
 </script>
 <template><canvas ref="canvas" class="board-canvas" role="img" aria-label="Interactive chessboard. Use the accessible keyboard board for screen-reader navigation." @click="click" @pointerdown="pointerDown" @pointerup="pointerUp" @pointercancel="pointerStart=null"></canvas></template>
