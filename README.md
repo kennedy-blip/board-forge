@@ -1,27 +1,23 @@
 # BOARD-FORGE
 
-Offline-first chess study studio for legal move exploration, PGN/FEN workflows, annotated review, and personal study data.
+BOARD-FORGE is an offline-first chess study studio. It verifies legal moves and helps users review their own games and positions. It is not a chess-playing engine.
 
-## Current implementation status
+## Scope limits
 
-This repository is being built in the phased order defined by the master build brief. The initial commit establishes the Vue/Vite application shell and strict JavaScript-only guard. Features are only marked complete after their implementation and verification exist in the repository and CI.
-
-## Product scope
-
-BOARD-FORGE is a rules and study tool, not a chess-playing engine. It does not provide evaluation, best-move search, a computer opponent, puzzle generation, tablebases, online play, clocks, or tournament timing. Material values are counts, not evaluations. Opening data is derived only from games imported by the user.
+- No evaluation, best-move search, computer opponent, puzzle generation, tablebases, online play, chess clock, or tournament timing.
+- Material values are a piece-count ledger, not an evaluation.
+- Opening data is computed only from games imported by the user.
+- Position Compass checks are structural heuristics, not proof that a position is reachable.
+- PGN support is limited to the documented subset.
+- Local presentation roles are not authentication or security boundaries.
+- Optional sync sends encrypted records to a relay chosen and operated by the user.
 
 ## Development
 
-- Node.js 22
-- `npm install`
-- `npm run dev`
-- `npm test`
-- `npm run build`
+Requires Node.js 22. Run \`npm ci\`, \`npm test\`, \`npm run build\`, and \`npm run parity\`.
 
-The application is designed to keep user data local. Sync, when implemented, will be explicitly opt-in and use a self-hosted relay.
+The web app is a Vite static build in \`dist/\`. Android uses Capacitor and Java 17. The relay is an independent Go 1.22 service. User data remains local unless the user explicitly configures sync.
 
-## Security and privacy
+## Privacy
 
-No analytics, telemetry, remote fonts, online opening database, or external chess-data service is included. The Android offline variant is intended to request no network permission.
-
-See `docs/SCOPE.md` and `docs/SECURITY.md` for detailed limits and security notes.
+No analytics, telemetry, remote fonts, online opening database, tablebase lookup, or external chess-data request is included. See [Security](docs/SECURITY.md), [Scope](docs/SCOPE.md), and [Rules](docs/RULES.md).
