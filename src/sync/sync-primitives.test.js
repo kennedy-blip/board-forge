@@ -16,7 +16,7 @@ describe('Opt-in encrypted sync primitives',()=>{
   const salt=createVaultSalt(),key=await deriveVaultKey('correct passphrase',salt),wrong=await deriveVaultKey('wrong passphrase',salt);
   const envelope=await createEnvelope({id:'secret'},key,workspace,operation);
   await expect(openEnvelope(envelope.payload,wrong,workspace,operation)).rejects.toMatchObject({code:'SYNC_DECRYPT_FAILED'});
-  const tampered=JSON.parse(envelope.payload);tampered.ciphertext=tampered.ciphertext.slice(0,-1)+'A';
+  const tampered=JSON.parse(envelope.payload);tampered.ciphertext=(tampered.ciphertext[0]==='A'?'B':'A')+tampered.ciphertext.slice(1);
   await expect(openEnvelope(JSON.stringify(tampered),key,workspace,operation)).rejects.toMatchObject({code:'SYNC_DECRYPT_FAILED'});
   const badAad=JSON.parse(envelope.payload);badAad.aad+='-tampered';
   await expect(openEnvelope(JSON.stringify(badAad),key,workspace,operation)).rejects.toMatchObject({code:'SYNC_DECRYPT_FAILED'});
