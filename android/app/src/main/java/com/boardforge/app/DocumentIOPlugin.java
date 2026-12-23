@@ -114,6 +114,43 @@ public class DocumentIOPlugin extends Plugin {
     }
 
     @PluginMethod
+    public void beginExport(PluginCall call) {
+        try {
+            File target = new File(exportDirectory(), UUID.randomUUID().toString());
+            if (!target.createNewFile()) throw new Exception("DOCUMENT_EXPORT_CREATE_FAILED");
+            JSObject response = new JSObject();
+            response.put("id", target.getName());
+            call.resolve(response);
+        } catch (Exception error) { call.reject(error.getMessage() == null ? "DOCUMENT_EXPORT_CREATE_FAILED" : error.getMessage()); }
+    }
+
+    @PluginMethod
+    public void writeExportChunk(PluginCall call) {
+        try {
+            File file = scopedFile(exportDirectory(), call.getString("id"));
+            Long offsetValue = call.getLong("offset");
+            String encoded = call.getString("base64");
+            if (encoded == null) throw new Exception("DOCUMENT_CHUNK_REQUIRED");
+            long offset = offsetValue == null ? 0 : offsetValue;
+            byte[] bytes = Base64.decode(encoded, Base64.DEFAULT);
+            DocumentStreamHelper.writeChunk(file, offset, bytes);
+            JSObject response = new JSObject();
+            response.put("bytesWritten", bytes.length);
+            call.resolve(response);
+        } catch (Exception error) { call.reject(error.getMessage() == null ? "DOCUMENT_CHUNK_WRITE_FAILED" : error.getMessage()); }
+    }
+
+    @PluginMethod
+    public void discardExport(PluginCall call) {
+        try {
+            File file = scopedFile(exportDirectory(), call.getString("id"));
+            JSObject response = new JSObject();
+            response.put("deleted", !file.exists() || file.delete());
+            call.resolve(response);
+        } catch (Exception error) { call.reject(error.getMessage() == null ? "DOCUMENT_EXPORT_DISCARD_FAILED" : error.getMessage()); }
+    }
+
+    @PluginMethod
     public void saveExport(PluginCall call) {
         String id = call.getString("id");
         String filename = call.getString("filename");
