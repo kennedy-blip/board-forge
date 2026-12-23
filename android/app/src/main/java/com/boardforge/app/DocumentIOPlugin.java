@@ -86,10 +86,8 @@ public class DocumentIOPlugin extends Plugin {
     public void readChunk(PluginCall call) {
         try {
             File file = scopedFile(importDirectory(), call.getString("id"));
-            Long offsetValue = call.getLong("offset");
-            Integer lengthValue = call.getInt("length");
-            long offset = offsetValue == null ? 0 : offsetValue;
-            int length = lengthValue == null ? 0 : lengthValue;
+            long offset = call.getData().optLong("offset", 0);
+            int length = call.getData().optInt("length", 0);
             byte[] bytes = DocumentStreamHelper.readChunk(file, offset, length);
             JSObject response = new JSObject();
             response.put("base64", Base64.encodeToString(bytes, Base64.NO_WRAP));
@@ -135,10 +133,9 @@ public class DocumentIOPlugin extends Plugin {
     public void writeExportChunk(PluginCall call) {
         try {
             File file = scopedFile(exportDirectory(), call.getString("id"));
-            Long offsetValue = call.getLong("offset");
+            long offset = call.getData().optLong("offset", 0);
             String encoded = call.getString("base64");
             if (encoded == null) throw new Exception("DOCUMENT_CHUNK_REQUIRED");
-            long offset = offsetValue == null ? 0 : offsetValue;
             byte[] bytes = Base64.decode(encoded, Base64.DEFAULT);
             DocumentStreamHelper.writeChunk(file, offset, bytes);
             JSObject response = new JSObject();
