@@ -65,6 +65,7 @@ jobs:
         run: |
           if [ ! -d android ]; then
             npx cap add android
+            sed -i '/android.permission.INTERNET/d' android/app/src/main/AndroidManifest.xml
             if [ "$GITHUB_EVENT_NAME" = "push" ]; then
               git add android
               git config user.name "github-actions[bot]"
@@ -82,6 +83,11 @@ jobs:
       - name: Build Android debug APK
         working-directory: android
         run: ./gradlew testDebugUnitTest assembleDebug
+      - name: Verify offline default merged manifest
+        run: |
+          MANIFEST="$(find android/app/build/intermediates -type f -name AndroidManifest.xml | grep -E 'merged|processDebugManifest' | head -n 1)"
+          if [ -z "$MANIFEST" ]; then echo "Merged Android manifest not found"; exit 1; fi
+          if grep -q 'android.permission.INTERNET' "$MANIFEST"; then echo "Default APK unexpectedly requests INTERNET"; exit 1; fi
       - name: Verify Android APK
         run: bash scripts/verify-apk.sh android/app/build/outputs/apk/debug/app-debug.apk artifacts/verification-report.json
       - run: node scripts/prepare-apk-hub.mjs
