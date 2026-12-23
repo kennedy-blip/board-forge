@@ -79,7 +79,7 @@ async function saveCurrentGame(){
  if(!moveRecords.value.length){message.value='Make at least one move before saving this study.';return;}
  try{await addGameWithPlies(db.value,{title:'Live board study',tags:[{name:'Event',value:'Live Board Study'},{name:'White',value:'White'},{name:'Black',value:'Black'}],result:'*',source:'custom',plies:moveRecords.value},{syncEnabled:syncEnabled.value});await loadLibrary();message.value='Game saved to your local library.';}catch(e){message.value='Save failed: '+e.message;}
 }
-async async function pickPgnFile(){if(isNativeDocumentIO()){try{pgnDraft.value=await pickNativeImport({asText:true});message.value='Native PGN file loaded for lint review.';}catch(e){message.value='PGN file selection failed: '+e.message;}}else pgnFileInput.value?.click();}
+async function pickPgnFile(){if(isNativeDocumentIO()){try{pgnDraft.value=await pickNativeImport({asText:true});message.value='Native PGN file loaded for lint review.';}catch(e){message.value='PGN file selection failed: '+e.message;}}else pgnFileInput.value?.click();}
 async function handlePgnFile(event){const file=event.target.files?.[0];if(!file)return;if(file.size>10*1024*1024){message.value='PGN_FILE_LIMIT: import files are limited to 10 MiB.';event.target.value='';return;}pgnDraft.value=await file.text();message.value='Loaded '+file.name+' for PGN lint review.';}
 async function importPgn(){
  if(!db.value){message.value='Local library is unavailable.';return;}
