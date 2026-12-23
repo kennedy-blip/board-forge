@@ -5,6 +5,12 @@ on:
   pull_request:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      build_sync:
+        description: Build the separate network-enabled sync APK variant
+        required: false
+        type: boolean
+        default: false
 permissions:
   contents: write
 jobs:
@@ -88,20 +94,40 @@ jobs:
       - run: npx cap sync android
       - name: Build Android debug APK
         working-directory: android
-        run: ./gradlew testDebugUnitTest assembleDebug
+        run: ./gradlew testOfflineDebugUnitTest assembleOfflineDebug
       - name: Verify offline default merged manifest
         run: |
-          MANIFEST="$(find android/app/build/intermediates -type f -name AndroidManifest.xml | grep -E 'merged|processDebugManifest' | head -n 1)"
+          MANIFEST="$(find android/app/build/intermediates -type f -name AndroidManifest.xml | grep -E 'offlineDebug|processOfflineDebugManifest' | head -n 1)"
           if [ -z "$MANIFEST" ]; then echo "Merged Android manifest not found"; exit 1; fi
           if grep -q 'android.permission.INTERNET' "$MANIFEST"; then echo "Default APK unexpectedly requests INTERNET"; exit 1; fi
       - name: Verify Android APK
-        run: bash scripts/verify-apk.sh android/app/build/outputs/apk/debug/app-debug.apk artifacts/verification-report.json
+        run: bash scripts/verify-apk.sh android/app/build/outputs/apk/offline/debug/app-offline-debug.apk artifacts/verification-report.json offlineDebug
       - run: node scripts/prepare-apk-hub.mjs
+
+      - name: Build sync-enabled Android variant
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.build_sync }}
+        working-directory: android
+        run: ./gradlew -PboardSyncEnabled=true testSyncDebugUnitTest assembleSyncDebug
+      - name: Verify sync-enabled manifest and APK
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.build_sync }}
+        run: |
+          MANIFEST="$(find android/app/build/intermediates -type f -name AndroidManifest.xml | grep -E 'syncDebug|processSyncDebugManifest' | head -n 1)"
+          if [ -z "$MANIFEST" ] || ! grep -q 'android.permission.INTERNET' "$MANIFEST"; then echo "Sync variant must declare INTERNET"; exit 1; fi
+          bash scripts/verify-apk.sh android/app/build/outputs/apk/sync/debug/app-sync-debug.apk artifacts/verification-report-sync.json syncDebug
+      - uses: actions/upload-artifact@v4
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.build_sync }}
+        with:
+          name: board-forge-android-sync
+          path: |
+            android/app/build/outputs/apk/sync/debug/app-sync-debug.apk
+            artifacts/verification-report-sync.json
+          if-no-files-found: error
+
       - uses: actions/upload-artifact@v4
         with:
           name: board-forge-android-debug
           path: |
-            android/app/build/outputs/apk/debug/app-debug.apk
+            android/app/build/outputs/apk/offline/debug/app-offline-debug.apk
             artifacts/verification-report.json
             artifacts/board-forge-bootstrap-package.zip
           if-no-files-found: error
