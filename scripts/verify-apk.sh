@@ -3,8 +3,11 @@ set -euo pipefail
 APK="\${1:?APK path required}"
 REPORT="\${2:?verification report path required}"
 if [[ ! -f "$APK" ]]; then echo "APK not found: $APK" >&2; exit 1; fi
-SIGNER_OUTPUT="$(apksigner verify --print-certs "$APK")"
-BADGING_OUTPUT="$(aapt2 dump badging "$APK")"
+APKSIGNER="$(command -v apksigner || find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
+AAPT2="$(command -v aapt2 || find "$ANDROID_HOME/build-tools" -type f -name aapt2 | sort -V | tail -n 1)"
+if [[ -z "$APKSIGNER" || -z "$AAPT2" ]]; then echo "Android build tools are unavailable" >&2; exit 1; fi
+SIGNER_OUTPUT="$("$APKSIGNER" verify --print-certs "$APK")"
+BADGING_OUTPUT="$("$AAPT2" dump badging "$APK")"
 if ! printf '%s\n' "$BADGING_OUTPUT" | grep -Fq "package: name='com.boardforge.app'"; then
   echo "APK application ID does not match com.boardforge.app" >&2
   exit 1
